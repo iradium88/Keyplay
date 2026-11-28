@@ -189,6 +189,7 @@ input[type=range].nudge{border-radius:99px}
 .pck{display:none;pointer-events:none}
 body.pckeys .pck{display:block;position:absolute;left:0;right:0;bottom:10px;text-align:center;font-size:15px;font-weight:800;color:var(--coral)}
 body.pckeys .bk .pck{bottom:8px;font-size:12px;color:#fff}
+.airlbl{display:flex;justify-content:space-between;font-size:13px;font-weight:600;color:var(--ink2);margin-top:4px}.airlbl small{font-weight:500}
 .langpick{display:flex;justify-content:center;gap:8px;margin:18px 0 4px;color:var(--ink2);font-size:14px}
 /* ---- stages 2-9 ---- */
 .wk .lbl,.bk .lbl{display:none;pointer-events:none}
@@ -198,7 +199,8 @@ body.labels2 .bk .lbl{display:block;position:absolute;bottom:6px;left:0;right:0;
 .wk.demo{background:#FFE3D8!important}.bk.demo{background:#FF9A78!important}
 .wk.got{background:#D8F3E5!important}.bk.got{background:#20A66A!important}
 .toks{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:6px 0 4px}
-.tok{min-width:34px;padding:8px 10px;border:2px solid var(--line);border-radius:12px;font-weight:700;font-size:18px;color:var(--ink2)}
+.tok.on{border-color:var(--coral);color:var(--ink);background:#FFF1EC}
+.tok{transition:all .15s;min-width:34px;padding:8px 10px;border:2px solid var(--line);border-radius:12px;font-weight:700;font-size:18px;color:var(--ink2)}
 .tok.cur{border-color:var(--coral);color:var(--ink);box-shadow:0 3px 0 var(--coral)}.tok.done{background:#E9F8F0;border-color:var(--good);color:#0E5A38}
 .prompt{font-size:30px;font-weight:800;text-align:center;margin:10px 0 6px;min-height:38px}
 .staff{background:#fff;border-radius:14px;margin:8px auto;max-width:600px;display:flex;justify-content:center;overflow:hidden}
@@ -634,7 +636,7 @@ new MutationObserver(ms => { if(LANG === "en") return; for(const m of ms){ if(m.
 document.addEventListener("DOMContentLoaded", applyLang);
 applyLang();
 
-const APP_VERSION = "0.1.4"; // set by build.py from src/VERSION
+const APP_VERSION = "0.1.5"; // set by build.py from src/VERSION
 function h(html){ const hn = document.getElementById("hnav"); if(hn) hn.innerHTML = ""; screenEl.innerHTML = html; return screenEl; }
 // optional link on the right of the logo row (set after h())
 function headerNav(html){ const hn = document.getElementById("hnav"); hn.innerHTML = html; translateTree(hn); return hn; }
@@ -994,8 +996,9 @@ const L11 = [
   { render(){
       let playing = false, raf, t0 = performance.now(), heard = 0;
       h(`<h1>It pushes the air</h1>
-      <p>Tap Play. Watch the dots.</p>
+      <p>Tap Play. Watch the air travel from the speaker to your ear.</p>
       <canvas id="air" width="700" height="200"></canvas>
+      <div class="airlbl"><span>Speaker</span><span>Air <small>(each dot is a bit of air)</small></span><span>Your ear</span></div>
       <div class="row" style="margin-top:14px"><button class="btn" id="pp">Play</button></div>
       <div class="feedback" id="fb"></div>
       ${footer("Continue", false)}`); wireFooter();
@@ -1004,11 +1007,17 @@ const L11 = [
         const W = cv.width, H = cv.height, t = (performance.now() - t0) / 1000;
         const A = playing ? 9 : 0, w = 2 * Math.PI * 1.2, k = 2 * Math.PI / 170;
         g.clearRect(0, 0, W, H);
-        const cone = 46 + A * Math.sin(-w * t) * 0.8;
-        g.fillStyle = getComputedStyle(document.body).getPropertyValue("--ink");
-        g.fillRect(10, 40, 26, 120); g.fillRect(36, 60, cone - 36, 80);
+        const cone = A * Math.sin(-w * t) * 0.8, ink = getComputedStyle(document.body).getPropertyValue("--ink");
+        // speaker: box + cone that moves in and out
+        g.fillStyle = ink; g.beginPath(); g.roundRect(8, 55, 30, 90, 6); g.fill();
+        g.beginPath(); g.moveTo(38 + cone, 70); g.lineTo(70 + cone, 30); g.lineTo(70 + cone, 170); g.lineTo(38 + cone, 130); g.closePath(); g.fill();
+        // ear at the far end, facing the speaker
+        g.save(); g.translate(W - 46, 100); g.strokeStyle = ink; g.lineWidth = 6; g.lineCap = "round";
+        g.beginPath(); g.moveTo(-6, 44); g.bezierCurveTo(-30, 40, -34, 10, -26, -14); g.bezierCurveTo(-18, -44, 22, -52, 30, -20); g.bezierCurveTo(36, 4, 18, 14, 14, 30); g.bezierCurveTo(10, 46, -2, 52, -6, 44); g.stroke();
+        g.lineWidth = 5; g.beginPath(); g.moveTo(-10, -12); g.bezierCurveTo(-4, -30, 18, -28, 16, -10); g.bezierCurveTo(14, 2, 2, 4, 0, 14); g.stroke();
+        g.fillStyle = ink; g.beginPath(); g.arc(-12, 8, 5, 0, 7); g.fill(); g.restore();
         g.fillStyle = getComputedStyle(document.body).getPropertyValue("--coral");
-        for(let x0 = 70; x0 < W - 10; x0 += 14) for(let y = 18; y < H; y += 20){
+        for(let x0 = 86; x0 < W - 90; x0 += 14) for(let y = 18; y < H; y += 20){
           const x = x0 + A * Math.sin(k * x0 - w * t); g.beginPath(); g.arc(x, y + ((x0 / 14) % 2) * 6, 3.2, 0, 7); g.fill();
         }
         raf = requestAnimationFrame(draw);
@@ -1057,7 +1066,7 @@ const L11 = [
   { keys: true, render(){
       const seen = new Set();
       h(`<h1>Play any key</h1>
-      <p>This is its wave.</p>
+      <p>Use the keyboard below. You'll see its wave here.</p>
       <div class="card" style="padding:14px"><canvas id="sc" width="700" height="180" style="background:none"></canvas>
       <p class="muted" id="cnt" style="margin:8px 0 0;text-align:center">0 of 3 keys</p></div>
       ${footer("Continue", false)}`); wireFooter();
@@ -1524,7 +1533,9 @@ function drill(cfg){
     ${footer("Continue", false)}`); wireFooter();
   const cur = () => rounds[r];
   const _scr = current; const next = () => { if(current !== _scr) return;
-    if(r >= rounds.length){ onDone({ right, rounds: rounds.length }); $("#fb").className = "feedback good"; $("#fb").textContent = `Done. ${right} of ${rounds.length} right.`; enableNext(); return; }
+    if(r >= rounds.length){ onDone({ right, rounds: rounds.length }); $("#fb").className = "feedback good"; $("#fb").textContent = `Done. ${right} of ${rounds.length} right.`; enableNext();
+      const ag = $("#again"), replay = ag.onclick; ag.textContent = "↻ Try again";
+      ag.onclick = () => { ag.textContent = "Hear again"; ag.onclick = replay; r = 0; right = 0; $("#sc").textContent = "0 right"; next(); }; return; }
     screenEl.querySelectorAll(".choice").forEach(c => c.className = "choice");
     first = true; $("#rd").textContent = `${r + 1} / ${rounds.length}`; $("#fb").textContent = ""; cur().play();
   };
@@ -2264,7 +2275,8 @@ S.find = o => ({ keys: true, labels: o.labels, render(){
     <div class="feedback" id="fb"></div>${footer("Continue", false)}`); wireFooter();
   fitKeys(...(o.fit || [48, 72]));
   const _scr = current; const next = () => { if(current !== _scr) return;
-    if(r >= N){ setHints([]); $("#pr").textContent = "Done!"; const avg = times.length ? (times.reduce((a, b) => a + b, 0) / times.length / 1000).toFixed(1) : null;
+    if(r >= N){ setHints([]); $("#pr").innerHTML = `Done!<div class="row" style="justify-content:center;margin-top:10px"><button class="btn ghost" id="again">↻ Try again</button></div>`;
+      $("#again").onclick = () => { r = 0; right = 0; times = []; $("#sc").textContent = "0 right"; next(); }; const avg = times.length ? (times.reduce((a, b) => a + b, 0) / times.length / 1000).toFixed(1) : null;
       fb("good", `${right} of ${N} first try${o.timed && avg ? `, ${avg} s each` : ""}.`); score(right, N); enableNext(); return; }
     cur = o.make(r); first = true; miss = 0; $("#rd").textContent = `${r + 1} / ${N}`; $("#pr").innerHTML = cur.prompt || ""; fb("", "");
     setHints(cur.lit || []); if(cur.staff) drawStaff($("#stf"), cur.staff); if(cur.play) after(250, cur.play); t0 = performance.now(); cur.got = new Set();
@@ -2604,6 +2616,7 @@ NEWL["2.2"] = [
   S.summary("2.2", "Your keyboard is ready", ["Connected and tested", "Soft and loud by how hard you press", "Screen keys work as a backup"], "2.3"),
 ];
 
+const UPDOWN = [1, 2, 3, 4, 5, 4, 3, 2, 1]; // finger drills walk up and back, never the same finger twice
 NEWL["2.3"] = [
   S.intro(2, "Hands and fingers", "Your fingers have numbers."),
   S.info("Thumbs are 1", "Then 2, 3, 4, up to 5 on the little finger.", { html: `<div class="cols">${handSvg("L")}${handSvg("R")}</div>` }),
@@ -2611,10 +2624,10 @@ NEWL["2.3"] = [
   S.quiz("Which finger is 3?", ["Thumb", "Middle finger", "Little finger"], 1, "Yes. 1 is the thumb, so 3 is the middle.", undefined, { html: `<div class="cols" style="margin-bottom:18px">${handSvg("R", [], 150, true)}</div>` }),
   S.quiz("And 5?", ["Little finger", "Thumb", "Index finger"], 0, "Right. 5 is the little finger.", undefined, { html: `<div class="cols" style="margin-bottom:18px">${handSvg("R", [], 150, true)}</div>` }),
   S.info("Right hand on C", "Thumb on middle C. One finger per white key.", { keys: true, labels: true, hints: CPOS, html: `<div class="cols">${handSvg("R", [1])}</div>` }),
-  S.find({ title: "Right hand: play the finger", line: "Keep your hand on the five lit keys.", rounds: 8, make: () => { const f = 1 + Math.floor(Math.random() * 5); const t = CPOS[f - 1];
+  S.find({ title: "Right hand: play the finger", line: "Keep your hand on the five lit keys.", rounds: 9, make: r => { const f = UPDOWN[r]; const t = CPOS[f - 1];
     return { prompt: `<div class="cols">${handSvg("R", [f], 130)}</div>Finger ${f}`, lit: CPOS, ok: n => n === t, show: [t], bad: () => `Finger ${f}: count from the thumb.` }; } }),
   S.info("Left hand on C", "Little finger on the C below. Thumb on G.", { keys: true, labels: true, hints: LPOS, html: `<div class="cols">${handSvg("L", [5])}</div>` }),
-  S.find({ title: "Left hand: play the finger", line: "The thumb is on the right now.", rounds: 8, make: () => { const f = 1 + Math.floor(Math.random() * 5); const t = LPOS[5 - f];
+  S.find({ title: "Left hand: play the finger", line: "The thumb is on the right now.", rounds: 9, make: r => { const f = UPDOWN[r]; const t = LPOS[5 - f];
     return { prompt: `<div class="cols">${handSvg("L", [f], 130)}</div>Finger ${f}`, lit: LPOS, ok: n => n === t, show: [t], bad: () => `Finger ${f}: count from the thumb.` }; } }),
   S.summary("2.3", "You know your fingers", ["Thumb is 1, little finger is 5", "Curved fingers, play on the tips", "Right thumb on middle C"], "2.4"),
 ];
@@ -2979,9 +2992,9 @@ const QUAL = { Major: [0, 4, 7], Minor: [0, 3, 7], Diminished: [0, 3, 6], Augmen
 NEWL["5.1"] = [
   S.intro(5, "Interval sizes", "The distance between two notes."),
   S.info("Count the letters", "C to E: C, D, E. Three letters, a 3rd.", { keys: true, labels: true, hints: [60, 64], play: () => two(60, 64) }),
-  S.info("2nd up to octave", "Count both ends. C to G is a 5th.", { keys: true, labels: true, fit: [60, 72], play: () => [62, 64, 65, 67, 69, 71, 72].forEach((n, i) => after(i * 900, () => { playNote(60, 0.4); setHints([60, n]); after(300, () => playNote(n, 0.5)); })), playLabel: "Hear them all", html: `<div class="toks">${[2, 3, 4, 5, 6, 7, 8].map(k => `<span class="tok">${ORD[k]}<br><small>C–${LETTERS[(k - 1) % 7]}</small></span>`).join("")}</div>` }),
-  S.quiz("C up to A is a…", ["5th", "6th", "7th"], 1, "Yes. C D E F G A: six letters."),
-  S.quiz("E up to B is a…", ["4th", "5th", "6th"], 1, "Right. E F G A B."),
+  S.info("2nd up to octave", "Count both ends. C to G is a 5th.", { keys: true, labels: true, fit: [60, 72], play: () => [62, 64, 65, 67, 69, 71, 72].forEach((n, i) => after(i * 1600, () => { playNote(60, 0.5); setHints([60, n]); screenEl.querySelectorAll(".tok").forEach((t, j) => t.classList.toggle("on", j === i)); after(500, () => playNote(n, 0.7)); if(i === 6) after(1500, () => screenEl.querySelectorAll(".tok.on").forEach(t => t.classList.remove("on"))); })), playLabel: "Hear them all", html: `<div class="toks">${[2, 3, 4, 5, 6, 7, 8].map(k => `<span class="tok">${ORD[k]}<br><small>C–${LETTERS[(k - 1) % 7]}</small></span>`).join("")}</div>` }),
+  S.quiz("C up to A is a…", ["5th", "6th", "7th"], 1, "Yes. C D E F G A: six letters.", "Count the white keys from C to A, both lit keys included.", { keys: true, labels: true, hints: [60, 69], line: "Count the white keys from one lit key to the other." }),
+  S.quiz("E up to B is a…", ["4th", "5th", "6th"], 1, "Right. E F G A B.", "Count the white keys from E to B, both lit keys included.", { keys: true, labels: true, hints: [64, 71] }),
   S.find({ title: "Play the interval", line: "Count letters from the lit key. White keys only.", labels: true, rounds: 8, make: () => { const s = rnd(WHITES.filter(n => n >= 53 && n <= 65)); const k = 2 + Math.floor(Math.random() * 7); const t = whiteUp(s, k);
     return { prompt: `A ${ORD[k]} above ${nm(s)}`, lit: [s], ok: n => n === t, show: [t], bad: () => "Count the start as 1." }; } }),
   S.summary("5.1", "You can count intervals", ["Count letters, both ends included", "2nd, 3rd … 7th, octave", "Size is just the letter count"], "5.2"),
