@@ -291,7 +291,7 @@ figure.hand figcaption{font-size:13px;font-weight:600;color:var(--ink2);margin-t
 .cdot{width:16px;height:16px;border-radius:50%;background:var(--bad);flex:none}.cdot.on{background:var(--good)}
 :root{--skin:#F6DCC8;--skin2:#FBEDE3;--skinline:#C99C82}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--skin:#D9B49C;--skin2:#EACBB6;--skinline:#8F6A55}}
-.sides{display:flex;flex-direction:column;gap:28px;align-items:center}figure.side-hand{margin:0;width:min(100%,360px)}figure.side-hand svg{width:100%;height:auto;display:block}figure.side-hand figcaption{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:6px;font-size:14px;font-weight:600;color:var(--ink2)}figure.side-hand .mark{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;color:#fff;font-size:16px;font-weight:800;flex:none}figure.side-hand .mark.ok{background:var(--good)}figure.side-hand .mark.no{background:var(--bad)}
+.sides{display:flex;flex-direction:column;gap:28px;align-items:center}figure.side-hand{margin:0;width:min(100%,360px)}figure.side-hand svg{width:100%;height:auto;display:block}figure.side-hand figcaption{display:flex;align-items:center;justify-content:flex-start;padding-left:30%;gap:8px;margin-top:6px;font-size:14px;font-weight:600;color:var(--ink2)}figure.side-hand .mark{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;color:#fff;font-size:16px;font-weight:800;flex:none}figure.side-hand .mark.ok{background:var(--good)}figure.side-hand .mark.no{background:var(--bad)}
 </style>
 </head>
 <body>
@@ -629,7 +629,7 @@ new MutationObserver(ms => { if(LANG === "en") return; for(const m of ms){ if(m.
 document.addEventListener("DOMContentLoaded", applyLang);
 applyLang();
 
-const APP_VERSION = "0.1.0"; // set by build.py from src/VERSION
+const APP_VERSION = "0.1.1"; // set by build.py from src/VERSION
 function h(html){ const hn = document.getElementById("hnav"); if(hn) hn.innerHTML = ""; screenEl.innerHTML = html; return screenEl; }
 // optional link on the right of the logo row (set after h())
 function headerNav(html){ const hn = document.getElementById("hnav"); hn.innerHTML = html; translateTree(hn); return hn; }
