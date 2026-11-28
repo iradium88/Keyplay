@@ -65,7 +65,7 @@ canvas{width:100%;height:90px;display:block;border-radius:12px;background:var(--
 :root{--ink:#14142B;--ink2:#5C5C70;--coral:#FF6A3D;--paper:#FFFFFF;--card:#FFFFFF;--line:#E6E6EC;--soft:#F5F5F7;--good:#20A66A;--bad:#E5484D}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--ink:#F2F2F5;--ink2:#A0A0B2;--paper:#121218;--card:#1B1B24;--line:#2C2C38;--soft:#1B1B24}}
 body{background:var(--paper)}
-header{max-width:720px;padding:18px 20px 0}
+header{max-width:640px;padding:18px 20px 0}
 .brand{font-size:20px}.brand svg{width:30px;height:30px}
 main{max-width:640px;text-align:center;padding-top:4px}
 .progress{height:10px;background:var(--soft);margin:14px 0 40px}.progress>div{background:var(--good);border-radius:99px}
@@ -226,9 +226,9 @@ body.labels2 .bk .lbl{display:block;position:absolute;bottom:6px;left:0;right:0;
 .stages h2{text-align:left;font-size:18px;margin:6px 0 12px}
 .allst{background:none;border:0;padding:6px 0;font:inherit;font-weight:600;color:var(--ink2);cursor:pointer;display:block;text-align:left}
 .stagehead .overall{margin-top:10px}
-.stnavrow{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:26px 0 10px}
-.stnav{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:12px 14px;font:inherit;color:var(--ink);cursor:pointer;text-align:left}
-.stnav.r{align-items:flex-end;text-align:right}.stnav span{color:var(--ink2);font-size:13px}.stnav b{font-size:15px}
+.stnavrow{display:flex;gap:10px;margin:26px 0 10px}
+.stnav{flex:1;display:flex;align-items:center;gap:12px;padding:12px 16px;font:inherit;color:var(--ink);cursor:pointer;text-align:left}.stnav .c{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}.stnav i{font-style:normal;font-size:24px;line-height:1;color:var(--ink2)}
+.stnav .c span{color:var(--ink2);font-size:13px}.stnav b{font-size:15px}
 
 /* three kinds of buttons: sound (tinted pill + speaker), action (dark pill + play), answer (white card) */
 body.v-lesson :is(button[data-li],#hear,#again,#pp,#pb),body.v-lesson :is(#go,#tap,#dl,#rec,#str,#ls){display:inline-flex;align-items:center;justify-content:center;gap:10px;border-radius:99px;font-weight:700;min-width:0}
@@ -2465,8 +2465,8 @@ showPath = function(stage){
     const done = !!p[id]?.done, ready = READY.has(id);
     const go = id === firstOpen ? `<span class="go"><button class="btn coral">Start</button></span>` : "";
     return `<li class="node ${done ? "done" : ready ? "open" : ""}" data-id="${ready ? id : ""}"><span class="dotn">${id}</span><span><span class="t">${t}</span>${done ? `<br><span class="s">Done</span>` : ready ? "" : `<br><span class="s">Soon</span>`}</span>${go}</li>`; }).join("");
-  const prev = i > 0 ? `<button class="card stnav" data-st="${i}"><span>‹ Stage ${i}</span><b>${COURSE[i - 1].title}</b></button>` : `<span></span>`;
-  const next = i < COURSE.length - 1 ? `<button class="card stnav r" data-st="${i + 2}"><span>Stage ${i + 2} ›</span><b>${COURSE[i + 1].title}</b></button>` : `<span></span>`;
+  const prev = i > 0 ? `<button class="card stnav" data-st="${i}"><i aria-hidden="true">‹</i><span class="c"><span>Stage ${i}</span><b>${COURSE[i - 1].title}</b></span></button>` : "";
+  const next = i < COURSE.length - 1 ? `<button class="card stnav r" data-st="${i + 2}"><span class="c"><span>Stage ${i + 2}</span><b>${COURSE[i + 1].title}</b></span><i aria-hidden="true">›</i></button>` : "";
   h(`<button class="allst" id="allst">‹ All stages</button>
     <div class="stagehead"><div class="kicker">Stage ${mapStage}</div><h1>${st.title}</h1><div class="overall">${pbar(dn, n)}<span>${dn} of ${n} done</span></div></div>
     <ul class="path">${nodes}</ul><div class="stnavrow">${prev}${next}</div>`);
