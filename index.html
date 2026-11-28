@@ -185,6 +185,7 @@ input[type=range].nudge{border-radius:99px}
 .bars label{display:flex;flex-direction:column;align-items:center;flex:1;font-size:14px;color:var(--ink2);font-weight:600}
 .bars input.vbar{writing-mode:vertical-lr;direction:rtl;width:28px;height:110px;margin:0 0 4px}
 [dir=rtl] .kbwrap,[dir=rtl] .kb,[dir=rtl] .staff,[dir=rtl] svg,[dir=rtl] canvas{direction:ltr}
+.ver{margin:22px 0 6px;color:var(--ink2);font-size:12px;opacity:.7;text-align:center}
 .langpick{display:flex;justify-content:center;gap:8px;margin:18px 0 4px;color:var(--ink2);font-size:14px}
 /* ---- stages 2-9 ---- */
 .wk .lbl,.bk .lbl{display:none;pointer-events:none}
@@ -628,6 +629,7 @@ new MutationObserver(ms => { if(LANG === "en") return; for(const m of ms){ if(m.
 document.addEventListener("DOMContentLoaded", applyLang);
 applyLang();
 
+const APP_VERSION = "0.1.0"; // set by build.py from src/VERSION
 function h(html){ const hn = document.getElementById("hnav"); if(hn) hn.innerHTML = ""; screenEl.innerHTML = html; return screenEl; }
 // optional link on the right of the logo row (set after h())
 function headerNav(html){ const hn = document.getElementById("hnav"); hn.innerHTML = html; translateTree(hn); return hn; }
@@ -2453,7 +2455,7 @@ function showHome(){
   const cards = COURSE.map((c, i) => { const n = c.lessons.length, dn = stageDone(p, i);
     return `<div class="card stagecard open" data-st="${i + 1}"><span class="n ${dn === n ? "full" : ""}">${i + 1}</span><span class="sinfo"><b>${c.title}</b>${pbar(dn, n)}<span>${dn} of ${n}</span></span><span class="lock">›</span></div>`; }).join("");
   h(`<div class="homehead"><h1>${started ? "Welcome back" : "Welcome"}</h1><div class="overall">${pbar(dnAll, all.length)}<span>${dnAll} of ${all.length} lessons</span></div></div>
-    ${cont}<div class="stages"><h2>Stages</h2>${cards}</div>${langPicker()}`);
+    ${cont}<div class="stages"><h2>Stages</h2>${cards}</div>${langPicker()}<p class="ver" data-notr>v${APP_VERSION}</p>`);
   $("#lang")?.addEventListener("change", e => setLang(e.target.value));
   if(nx) $("#cont").onclick = () => startLesson(nx[0]);
   screenEl.querySelectorAll(".stagecard[data-st]").forEach(n => n.onclick = () => showPath(+n.dataset.st));
@@ -3499,7 +3501,7 @@ function showWelcome(){
     <div class="word" data-notr>keyplay</div>
     <p class="tag">Learn piano by playing</p>
     <button class="btn coral" id="go">Get started</button>
-    <p class="credit">Piano sound: <span data-notr>Salamander Grand by Alexander Holm</span>, <a data-notr href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a><br>Hand model: <span data-notr>Rigged hand by Elena FF</span>, <a data-notr href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a></p></div>`);
+    <p class="credit">Piano sound: <span data-notr>Salamander Grand by Alexander Holm</span>, <a data-notr href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a><br>Hand model: <span data-notr>Rigged hand by Elena FF</span>, <a data-notr href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a><br><span data-notr>v${APP_VERSION}</span></p></div>`);
   $("#go").onclick = () => { const p = load(); p.welcomed = true; save(p); showHome(); };
   pushNav({ v: "welcome" });
 }
