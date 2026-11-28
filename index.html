@@ -186,6 +186,9 @@ input[type=range].nudge{border-radius:99px}
 .bars input.vbar{writing-mode:vertical-lr;direction:rtl;width:28px;height:110px;margin:0 0 4px}
 [dir=rtl] .kbwrap,[dir=rtl] .kb,[dir=rtl] .staff,[dir=rtl] svg,[dir=rtl] canvas{direction:ltr}
 .ver{margin:22px 0 6px;color:var(--ink2);font-size:12px;opacity:.7;text-align:center}
+.pck{display:none;pointer-events:none}
+body.pckeys .pck{display:block;position:absolute;left:0;right:0;bottom:10px;text-align:center;font-size:15px;font-weight:800;color:var(--coral)}
+body.pckeys .bk .pck{bottom:8px;font-size:12px;color:#fff}
 .langpick{display:flex;justify-content:center;gap:8px;margin:18px 0 4px;color:var(--ink2);font-size:14px}
 /* ---- stages 2-9 ---- */
 .wk .lbl,.bk .lbl{display:none;pointer-events:none}
@@ -504,6 +507,8 @@ function buildKeyboard(){
     el.style.left = ((wi + 1) * w - w * 0.3) + "%"; el.style.width = (w * 0.6) + "%";
     el.dataset.n = n; kbEl.appendChild(el); keyEls.set(n, el);
   }
+  // computer-keyboard letters (shown only on screens with labels: "pc")
+  for(let i = 0; i < 13; i++){ const k = keyEls.get(base + 12 + i); if(k){ const t = document.createElement("span"); t.className = "pck"; t.textContent = "AWSEDFTGYHUJK"[i]; k.appendChild(t); } }
   document.getElementById("kbInfo").textContent = "";
   refreshHints();
 }
@@ -629,7 +634,7 @@ new MutationObserver(ms => { if(LANG === "en") return; for(const m of ms){ if(m.
 document.addEventListener("DOMContentLoaded", applyLang);
 applyLang();
 
-const APP_VERSION = "0.1.3"; // set by build.py from src/VERSION
+const APP_VERSION = "0.1.4"; // set by build.py from src/VERSION
 function h(html){ const hn = document.getElementById("hnav"); if(hn) hn.innerHTML = ""; screenEl.innerHTML = html; return screenEl; }
 // optional link on the right of the logo row (set after h())
 function headerNav(html){ const hn = document.getElementById("hnav"); hn.innerHTML = html; translateTree(hn); return hn; }
@@ -2003,7 +2008,7 @@ function go(i){
   idx = i; current = screens[i];
   document.getElementById("bar").style.width = (i / (screens.length - 1) * 100) + "%";
   document.getElementById("scrno").textContent = `${lessonId}.${i + 1}`;
-  document.body.classList.toggle("keys", !!current.keys); document.body.classList.toggle("labels", !!current.labels); document.body.classList.toggle("labels2", current.labels === "all");
+  document.body.classList.toggle("keys", !!current.keys); document.body.classList.toggle("labels", !!current.labels && current.labels !== "pc"); document.body.classList.toggle("pckeys", current.labels === "pc"); document.body.classList.toggle("labels2", current.labels === "all");
   current.render(); window.scrollTo(0, 0); askUnlock();
   pushNav({ v: "lesson", id: lessonId, i });
 }
@@ -2595,7 +2600,7 @@ NEWL["2.2"] = [
       this.auto = () => [48, 72].forEach((n, i) => after(i * 150, () => { press(n, 0.7); after(60, () => release(n)); }));
   }},
   S.info("Sit and hold", "Sit centred at the middle of the keyboard, forearms level with the keys. Fingers curved, wrists loose."),
-  S.info("No keyboard nearby?", "On a computer, the keys A W S E D F T G Y H U J K play notes too.", { keys: true, labels: true }),
+  S.info("No keyboard nearby?", "On a computer, these letters play the keys they sit on. Try A, then W.", { keys: true, labels: "pc" }),
   S.summary("2.2", "Your keyboard is ready", ["Connected and tested", "Soft and loud by how hard you press", "Screen keys work as a backup"], "2.3"),
 ];
 
