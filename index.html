@@ -629,7 +629,7 @@ new MutationObserver(ms => { if(LANG === "en") return; for(const m of ms){ if(m.
 document.addEventListener("DOMContentLoaded", applyLang);
 applyLang();
 
-const APP_VERSION = "0.1.2"; // set by build.py from src/VERSION
+const APP_VERSION = "0.1.3"; // set by build.py from src/VERSION
 function h(html){ const hn = document.getElementById("hnav"); if(hn) hn.innerHTML = ""; screenEl.innerHTML = html; return screenEl; }
 // optional link on the right of the logo row (set after h())
 function headerNav(html){ const hn = document.getElementById("hnav"); hn.innerHTML = html; translateTree(hn); return hn; }
@@ -2574,9 +2574,15 @@ NEWL["2.2"] = [
       <div class="card"><div class="meter"><div id="mv"></div></div><div class="row" style="justify-content:space-between;margin-top:6px"><span class="muted" id="ms">soft ○</span><span class="muted" id="ml">loud ○</span></div></div>
       <div class="feedback" id="fb"></div>${footer("Continue", false)}`); wireFooter();
       fitKeys(48, 72);
-      this.onNote = (n, v) => { $("#mv").style.width = Math.round(v * 100) + "%";
-        if(v < 0.45 && !soft){ soft = true; $("#ms").textContent = "soft ✓"; } if(v > 0.7 && !loud){ loud = true; $("#ml").textContent = "loud ✓"; }
-        if(soft && loud){ fb("good", "The harder you press, the louder it plays."); enableNext(); } };
+      // keyboards differ in how much force maps to "loud", so judge by the player's own range, not fixed numbers
+      let lo = 1, hi = 0, presses = 0;
+      this.onNote = (n, v) => { $("#mv").style.width = Math.round(v * 100) + "%"; presses++;
+        lo = Math.min(lo, v); hi = Math.max(hi, v); const spread = hi - lo >= 0.15;
+        if(!soft && (v < 0.45 || spread)){ soft = true; $("#ms").textContent = "soft ✓"; }
+        if(!loud && (v > 0.7 || spread)){ loud = true; $("#ml").textContent = "loud ✓"; }
+        if(soft && loud){ fb("good", "The harder you press, the louder it plays."); enableNext(); }
+        else if(presses >= 10 && hi - lo < 0.04){ fb("", "Your keyboard plays every key at the same loudness. That's fine, you can continue."); enableNext(); }
+        else if(presses >= 4) fb("", !soft ? "Try a much lighter touch, barely pressing." : "Now press one key firmly and fast."); };
       this.auto = () => [0.2, 0.95].forEach((v, i) => after(i * 150, () => { press(60, v); after(60, () => release(60)); }));
   }},
   { keys: true, render(){
