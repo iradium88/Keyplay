@@ -111,7 +111,7 @@ body:not(.v-lesson) .lessonbar, body:not(.v-lesson) .kbwrap{display:none}
 .hero svg{width:120px;height:120px;margin:40px 0 8px}
 .hero h1{font-size:36px}
 .hero .btn{margin-top:18px}
-.stagehead{text-align:left;margin:8px 0 18px}.stagehead h1{margin:2px 0 0}
+.stagehead{text-align:left;margin:22px 0 22px}.stagehead h1{margin:2px 0 0}
 .path{list-style:none;padding:0;margin:0;text-align:left;display:block;position:relative}
 .path:before{content:"";position:absolute;left:27px;top:28px;bottom:28px;width:3px;background:var(--line)}
 .node{display:flex;align-items:center;gap:16px;padding:10px 0;position:relative}
@@ -224,7 +224,7 @@ body.labels2 .bk .lbl{display:block;position:absolute;bottom:6px;left:0;right:0;
 .contcard{text-align:left;display:flex;flex-direction:column;gap:6px;padding:18px;margin-bottom:22px;cursor:pointer}
 .contcard b{font-size:20px}.contcard .btn{align-self:flex-start;margin-top:8px}
 .stages h2{text-align:left;font-size:18px;margin:6px 0 12px}
-.allst{background:none;border:0;padding:6px 0;font:inherit;font-weight:600;color:var(--ink2);cursor:pointer;display:block;text-align:left}
+.allst{background:none;border:0;padding:6px 0;font:inherit;font-size:14px;font-weight:600;color:var(--ink2);cursor:pointer;display:block;text-align:left}.allst:hover{color:var(--ink)}#hnav{margin-left:auto}
 .stagehead .overall{margin-top:10px}
 .stnavrow{display:flex;gap:10px;margin:26px 0 10px}
 .stnav{flex:1;display:flex;align-items:center;gap:12px;padding:12px 16px;font:inherit;color:var(--ink);cursor:pointer;text-align:left}.stnav .c{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}.stnav i{font-style:normal;font-size:24px;line-height:1;color:var(--ink2)}
@@ -299,6 +299,7 @@ figure.hand figcaption{font-size:13px;font-weight:600;color:var(--ink2);margin-t
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" aria-hidden="true"><rect x="78" y="106" width="356" height="300" rx="64" fill="#FFFFFF"/><clipPath id="c0"><rect x="78" y="106" width="356" height="300" rx="64"/></clipPath><rect clip-path="url(#c0)" x="175.5" y="123.0" width="80.5" height="266.0" fill="#FF6A3D"/><rect x="168.5" y="123.0" width="14" height="266.0" fill="#16163A"/><rect x="249.0" y="123.0" width="14" height="266.0" fill="#16163A"/><rect x="329.5" y="123.0" width="14" height="266.0" fill="#16163A"/><path d="M150.5,123.0 V270 a22,22 0 0 0 22,22 h6 a22,22 0 0 0 22,-22 V123.0 Z" fill="#16163A"/><path d="M231.0,123.0 V270 a22,22 0 0 0 22,22 h6 a22,22 0 0 0 22,-22 V123.0 Z" fill="#16163A"/><path d="M311.5,123.0 V270 a22,22 0 0 0 22,22 h6 a22,22 0 0 0 22,-22 V123.0 Z" fill="#16163A"/><rect x="78" y="106" width="356" height="300" rx="64" fill="none" stroke="#16163A" stroke-width="34"/></svg>
     keyplay
   </div>
+  <nav id="hnav"></nav>
   <div class="midi"><span class="dot" id="midiDot"></span><span id="midiText">Looking for a MIDI keyboard…</span></div>
 </header>
 
@@ -627,7 +628,9 @@ new MutationObserver(ms => { if(LANG === "en") return; for(const m of ms){ if(m.
 document.addEventListener("DOMContentLoaded", applyLang);
 applyLang();
 
-function h(html){ screenEl.innerHTML = html; return screenEl; }
+function h(html){ const hn = document.getElementById("hnav"); if(hn) hn.innerHTML = ""; screenEl.innerHTML = html; return screenEl; }
+// optional link on the right of the logo row (set after h())
+function headerNav(html){ const hn = document.getElementById("hnav"); hn.innerHTML = html; translateTree(hn); return hn; }
 const $ = s => screenEl.querySelector(s);
 function footer(label = "Continue", enabled = true){
   return `<div class="footer"><div class="hintmsg" id="hintmsg"></div><button class="btn ghost" id="back">Back</button><button class="btn coral${enabled ? "" : " locked"}" id="next" ${enabled ? "" : 'aria-disabled="true"'}>${label}</button></div>`;
@@ -2467,10 +2470,9 @@ showPath = function(stage){
     return `<li class="node ${done ? "done" : ready ? "open" : ""}" data-id="${ready ? id : ""}"><span class="dotn">${id}</span><span><span class="t">${t}</span>${done ? `<br><span class="s">Done</span>` : ready ? "" : `<br><span class="s">Soon</span>`}</span>${go}</li>`; }).join("");
   const prev = i > 0 ? `<button class="card stnav" data-st="${i}"><i aria-hidden="true">‹</i><span class="c"><span>Stage ${i}</span><b>${COURSE[i - 1].title}</b></span></button>` : "";
   const next = i < COURSE.length - 1 ? `<button class="card stnav r" data-st="${i + 2}"><span class="c"><span>Stage ${i + 2}</span><b>${COURSE[i + 1].title}</b></span><i aria-hidden="true">›</i></button>` : "";
-  h(`<button class="allst" id="allst">‹ All stages</button>
-    <div class="stagehead"><div class="kicker">Stage ${mapStage}</div><h1>${st.title}</h1><div class="overall">${pbar(dn, n)}<span>${dn} of ${n} done</span></div></div>
+  h(`<div class="stagehead"><div class="kicker">Stage ${mapStage}</div><h1>${st.title}</h1><div class="overall">${pbar(dn, n)}<span>${dn} of ${n} done</span></div></div>
     <ul class="path">${nodes}</ul><div class="stnavrow">${prev}${next}</div>`);
-  $("#allst").onclick = showHome;
+  headerNav(`<button class="allst" id="allst">‹ All stages</button>`).querySelector("#allst").onclick = showHome;
   screenEl.querySelectorAll(".node[data-id]").forEach(n => { if(n.dataset.id) n.onclick = () => startLesson(n.dataset.id); });
   screenEl.querySelectorAll(".stnav[data-st]").forEach(n => n.onclick = () => showPath(+n.dataset.st));
   pushNav({ v: "path", s: mapStage });
