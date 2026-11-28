@@ -279,6 +279,8 @@ button[data-li]{position:relative;padding-right:34px;padding-left:34px}
 .card #rd.muted{font-weight:700;color:var(--ink);font-size:15px}
 .card #rd.muted::before{content:"Round "}
 figure.hand{margin:0;display:flex;flex-direction:column;align-items:center}
+.cols:has(> figure.hand){gap:clamp(28px,10vw,56px);flex-wrap:nowrap}
+figure.hand svg{max-width:38vw;height:auto}
 figure.hand figcaption{font-size:13px;font-weight:600;color:var(--ink2);margin-top:2px}
 .connect{display:flex;align-items:center;gap:14px;text-align:left}
 .cdot{width:16px;height:16px;border-radius:50%;background:var(--bad);flex:none}.cdot.on{background:var(--good)}
