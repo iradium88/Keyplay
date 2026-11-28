@@ -698,7 +698,7 @@ new MutationObserver(ms => { if(LANG === "en") return; for(const m of ms){ if(m.
 document.addEventListener("DOMContentLoaded", applyLang);
 applyLang();
 
-const APP_VERSION = "0.2.0"; // set by build.py from src/VERSION
+const APP_VERSION = "0.2.1"; // set by build.py from src/VERSION
 function h(html){ const hn = document.getElementById("hnav"); if(hn) hn.innerHTML = ""; screenEl.innerHTML = html; return screenEl; }
 // optional link on the right of the logo row (set after h())
 function headerNav(html){ const hn = document.getElementById("hnav"); hn.innerHTML = html; translateTree(hn); return hn; }
@@ -2755,10 +2755,10 @@ NEWL["2.3"] = [
   S.info("Curve your fingers", "Like holding a ball. Play with the fingertips.", { html: `<div class="sides">${sideHandSvg("good")}${sideHandSvg("bad")}</div>` }),
   S.quiz("Which finger is 3?", ["Thumb", "Middle finger", "Little finger"], 1, "Yes. 1 is the thumb, so 3 is the middle.", undefined, { html: `<div class="cols" style="margin-bottom:18px">${handSvg("R", [], 150, true)}</div>` }),
   S.quiz("And 5?", ["Little finger", "Thumb", "Index finger"], 0, "Right. 5 is the little finger.", undefined, { html: `<div class="cols" style="margin-bottom:18px">${handSvg("R", [], 150, true)}</div>` }),
-  S.info("Right hand on C", "Thumb on middle C. One finger per white key.", { keys: true, labels: true, hints: CPOS, html: `<div class="cols">${handSvg("R", [1])}</div>` }),
+  S.follow("Right hand on C", "Thumb on middle C, one finger per key. Play them, thumb first.", { seq: CPOS, fingers: [1, 2, 3, 4, 5], labels: true, done: "That's your right-hand spot." }),
   S.find({ title: "Right hand: play the finger", line: "Keep your hand on the five lit keys.", rounds: 9, make: r => { const f = UPDOWN[r]; const t = CPOS[f - 1];
     return { prompt: `<div class="cols">${handSvg("R", [f], 130)}</div>Finger ${f}`, lit: CPOS, ok: n => n === t, show: [t], bad: () => `Finger ${f}: count from the thumb.` }; } }),
-  S.info("Left hand on C", "Little finger on the C below. Thumb on G.", { keys: true, labels: true, hints: LPOS, html: `<div class="cols">${handSvg("L", [5])}</div>` }),
+  S.follow("Left hand on C", "Little finger on the C below, thumb on G. Play them, little finger first.", { seq: LPOS, fingers: [5, 4, 3, 2, 1], labels: true, done: "That's your left-hand spot." }),
   S.find({ title: "Left hand: play the finger", line: "The thumb is on the right now.", rounds: 9, make: r => { const f = UPDOWN[r]; const t = LPOS[5 - f];
     return { prompt: `<div class="cols">${handSvg("L", [f], 130)}</div>Finger ${f}`, lit: LPOS, ok: n => n === t, show: [t], bad: () => `Finger ${f}: count from the thumb.` }; } }),
   S.summary("2.3", "You know your fingers", ["Thumb is 1, little finger is 5", "Curved fingers, play on the tips", "Right thumb on middle C"], "2.4"),
