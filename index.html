@@ -311,6 +311,23 @@ figure.hand figcaption{font-size:13px;font-weight:600;color:var(--ink2);margin-t
 .evleg span{display:inline-flex;align-items:center;gap:6px}
 .evleg .mk{display:inline-block;width:4px;height:16px;background:var(--ink);border-radius:2px}
 .evleg .dt{display:inline-block;width:12px;height:12px;border-radius:50%}.evleg .dt.g{background:#20A66A}.evleg .dt.b{background:#E5484D}
+/* songs + reference */
+.extras{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0 4px}
+.xcard{cursor:pointer;display:flex;flex-direction:column;gap:2px;padding:14px 16px;margin:0}
+.xcard .xi{font-size:22px;color:var(--coral);font-weight:800;line-height:1}
+.xcard b{font-size:17px;margin-top:4px}.xcard span:last-child{font-size:13px;color:var(--ink2)}
+.songwin{display:flex;justify-content:center;gap:8px;flex-wrap:nowrap;overflow:hidden;margin:10px 0 8px;min-height:44px}
+.songbar{margin:4px auto 0;max-width:420px}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;margin:0 -4px 6px;scrollbar-width:none}
+.tab{flex:none;border:2px solid var(--line);background:var(--card);border-radius:99px;padding:7px 14px;font-weight:700;font-size:14px;color:var(--ink);cursor:pointer}
+.tab.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:6px 0}
+.chip{border:1.5px solid var(--line);background:var(--card);border-radius:10px;padding:5px 10px;font-weight:700;font-size:14px;min-width:40px;cursor:pointer;color:var(--ink)}
+.chip.on{background:color-mix(in srgb,var(--coral) 18%,var(--card));border-color:var(--coral)}
+.refout{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;margin-top:10px}
+.refout b{font-size:24px}
+.ivgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ivgrid .iv{text-align:left;padding:10px 12px;font-size:15px}.ivgrid .iv b{display:inline-block;min-width:24px;color:var(--coral)}
+.terms{display:flex;flex-direction:column;gap:6px}.term{display:grid;grid-template-columns:90px 1fr;gap:10px;padding:8px 12px;background:var(--card);border:1.5px solid var(--line);border-radius:12px;font-size:15px}.term b{font-size:16px}.term i{color:var(--ink2)}
 </style>
 </head>
 <body>
@@ -698,7 +715,7 @@ new MutationObserver(ms => { if(LANG === "en") return; for(const m of ms){ if(m.
 document.addEventListener("DOMContentLoaded", applyLang);
 applyLang();
 
-const APP_VERSION = "0.2.1"; // set by build.py from src/VERSION
+const APP_VERSION = "0.3.0"; // set by build.py from src/VERSION
 function h(html){ const hn = document.getElementById("hnav"); if(hn) hn.innerHTML = ""; screenEl.innerHTML = html; return screenEl; }
 // optional link on the right of the logo row (set after h())
 function headerNav(html){ const hn = document.getElementById("hnav"); hn.innerHTML = html; translateTree(hn); return hn; }
@@ -2110,7 +2127,7 @@ function go(i){
   current?.cleanup?.(); if(current) current.cleanup = null; if(current) current.onNote = null;
   idx = i; current = screens[i]; seedScreen(`${lessonId}.${i}`);
   document.getElementById("bar").style.width = (i / (screens.length - 1) * 100) + "%";
-  document.getElementById("scrno").textContent = `${lessonId}.${i + 1}`;
+  document.getElementById("scrno").textContent = /^\d/.test(lessonId) ? `${lessonId}.${i + 1}` : "";
   document.body.classList.toggle("keys", !!current.keys); document.body.classList.toggle("labels", !!current.labels && current.labels !== "pc"); document.body.classList.toggle("pckeys", current.labels === "pc"); document.body.classList.toggle("labels2", current.labels === "all");
   current.render(); window.scrollTo(0, 0); askUnlock();
   // from Stage 2 on, keep a playable piano on screen as a reference, unless the screen is about hands or is an intro/summary
@@ -2129,7 +2146,7 @@ window.addEventListener("popstate", e => {
   const st = e.state; if(!st) return; navFromPop = true;
   try {
     if(st.v === "lesson"){ if(lessonId !== st.id || !document.body.classList.contains("v-lesson")){ lessonId = st.id; screens = LESSONS[st.id]; document.body.className = "v-lesson"; } go(st.i); }
-    else if(st.v === "path") showPath(st.s); else if(st.v === "home") showHome(); else showWelcome();
+    else if(st.v === "path") showPath(st.s); else if(st.v === "home") showHome(); else if(st.v === "songs") showSongs(); else showWelcome();
   } finally { navFromPop = false; }
 });
 
@@ -3651,6 +3668,184 @@ NEWL["9.7"] = [
   S.summary("9.7", "Course complete!", ["You can read and play at speed", "You know jazz harmony and modes", "You've finished all nine stages"], null),
 ];
 
+// ===================== Songs (by difficulty) and Reference =====================
+// Songs are public-domain / traditional melodies, right hand only.
+// Notation: "E4q D4q C4h." = note, octave, length (w h q e s), optional dot. "rq" = quarter rest.
+const SONG_LEN = { w: 4, h: 2, q: 1, e: 0.5, s: 0.25 };
+const SONG_PCN = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+function parseSong(str){
+  const out = []; let at = 0;
+  for(const t of str.trim().split(/\s+/)){
+    const m = /^([A-Gr])([#b]?)(\d?)([whqes])(\.?)$/.exec(t); if(!m) continue;
+    const d = SONG_LEN[m[4]] * (m[5] ? 1.5 : 1);
+    if(m[1] !== "r") out.push({ n: 12 * (+m[3] + 1) + SONG_PCN[m[1]] + (m[2] === "#" ? 1 : m[2] === "b" ? -1 : 0), at, d });
+    at += d;
+  }
+  return out;
+}
+const SONGS = [
+  { id: "buns", level: 1, title: "Hot Cross Buns", bpm: 100, notes: "E4q D4q C4h E4q D4q C4h C4e C4e C4e C4e D4e D4e D4e D4e E4q D4q C4h" },
+  { id: "mary", level: 1, title: "Mary Had a Little Lamb", bpm: 110, notes: "E4q D4q C4q D4q E4q E4q E4h D4q D4q D4h E4q G4q G4h E4q D4q C4q D4q E4q E4q E4q E4q D4q D4q E4q D4q C4w" },
+  { id: "ode", level: 1, title: "Ode to Joy", bpm: 110, notes: "E4q E4q F4q G4q G4q F4q E4q D4q C4q C4q D4q E4q E4q. D4e D4h E4q E4q F4q G4q G4q F4q E4q D4q C4q C4q D4q E4q D4q. C4e C4h" },
+  { id: "twinkle", level: 1, title: "Twinkle, Twinkle, Little Star", bpm: 100, notes: "C4q C4q G4q G4q A4q A4q G4h F4q F4q E4q E4q D4q D4q C4h G4q G4q F4q F4q E4q E4q D4h G4q G4q F4q F4q E4q E4q D4h C4q C4q G4q G4q A4q A4q G4h F4q F4q E4q E4q D4q D4q C4h" },
+  { id: "jingle", level: 1, title: "Jingle Bells", bpm: 120, notes: "E4q E4q E4h E4q E4q E4h E4q G4q C4q. D4e E4w F4q F4q F4q. F4e F4q E4q E4q E4e E4e E4q D4q D4q E4q D4h G4h E4q E4q E4h E4q E4q E4h E4q G4q C4q. D4e E4w F4q F4q F4q. F4e F4q E4q E4q E4e E4e G4q G4q F4q D4q C4w" },
+  { id: "frere", level: 2, title: "Frère Jacques", bpm: 110, notes: "C4q D4q E4q C4q C4q D4q E4q C4q E4q F4q G4h E4q F4q G4h G4e A4e G4e F4e E4q C4q G4e A4e G4e F4e E4q C4q C4q G3q C4h C4q G3q C4h" },
+  { id: "london", level: 2, title: "London Bridge", bpm: 110, notes: "G4q. A4e G4q F4q E4q F4q G4h D4q E4q F4h E4q F4q G4h G4q. A4e G4q F4q E4q F4q G4h D4h G4q E4q C4h." },
+  { id: "row", level: 2, title: "Row, Row, Row Your Boat", bpm: 100, notes: "C4q. C4q. C4q D4e E4q. E4q D4e E4q F4e G4h. C5e C5e C5e G4e G4e G4e E4e E4e E4e C4e C4e C4e G4q F4e E4q D4e C4h." },
+  { id: "saints", level: 2, title: "When the Saints Go Marching In", bpm: 130, notes: "C4q E4q F4q G4w C4q E4q F4q G4w C4q E4q F4q G4h E4h C4h E4h D4w E4q E4q D4q C4h. C4q E4q G4h G4q F4w E4q F4q G4h E4h C4h D4h C4w" },
+  { id: "susanna", level: 2, title: "Oh! Susanna", bpm: 120, notes: "C4e D4e E4q G4q G4q. A4e G4q E4q C4q. D4e E4q E4q D4q C4q D4h. C4e D4e E4q G4q G4q. A4e G4q E4q C4q. D4e E4q E4q D4q D4q C4w" },
+  { id: "yankee", level: 2, title: "Yankee Doodle", bpm: 120, notes: "C4q C4q D4q E4q C4q E4q D4q G3q C4q C4q D4q E4q C4h B3h C4q C4q D4q E4q F4q E4q D4q C4q B3q G3q A3q B3q C4h C4h" },
+  { id: "auld", level: 3, title: "Auld Lang Syne", bpm: 90, notes: "G3q C4q. C4e C4q E4q D4q. C4e D4q E4q C4q. C4e E4q G4q A4h. A4q G4q. E4e E4q C4q D4q. C4e D4q E4q C4q. A3e A3q G3q C4h." },
+  { id: "grace", level: 3, title: "Amazing Grace", bpm: 80, notes: "G3q C4h E4e C4e E4h D4q C4h A3q G3h G3q C4h E4e C4e E4h D4q G4h. E4q G4h E4e G4e E4e C4e G3h A3e C4e C4e A3e G3h G3q C4h E4e C4e E4h D4q C4h." },
+  { id: "greens", level: 3, title: "Greensleeves", bpm: 120, notes: "A4q C5h D5q E5q. F5e E5q D5h B4q G4q. A4e B4q C5h A4q A4q. G#4e A4q B4h G#4q E4h A4q C5h D5q E5q. F5e E5q D5h B4q G4q. A4e B4q C5q. B4e A4q G#4q. F#4e G#4q A4h." },
+  { id: "minuet", level: 3, title: "Minuet in G", bpm: 110, notes: "D5q G4e A4e B4e C5e D5q G4q G4q E5q C5e D5e E5e F#5e G5q G4q G4q C5q D5e C5e B4e A4e B4q C5e B4e A4e G4e F#4q G4e A4e B4e G4e A4h." },
+  { id: "elise", level: 3, title: "Für Elise (opening)", bpm: 70, notes: "E5e D#5e E5e D#5e E5e B4e D5e C5e A4q re C4e E4e A4e B4q re E4e G#4e B4e C5q re E4e E5e D#5e E5e D#5e E5e B4e D5e C5e A4q re C4e E4e A4e B4q re E4e C5e B4e A4h" },
+];
+const SONG_LEVELS = ["", "Easy", "Medium", "Harder"];
+const songSeq = s => s._seq || (s._seq = parseSong(s.notes));
+const songBest = id => load().songs?.[id];
+function saveSong(id, miss){ const p = load(); p.songs = p.songs || {}; const b = p.songs[id]; p.songs[id] = { done: true, best: b ? Math.min(b.best, miss) : miss }; save(p); }
+let songDemoStop = 0;
+function playSong(s){ clearLater(); const sq = songSeq(s); return playSeq(sq.map(x => ({ n: x.n, at: x.at, d: x.d })), s.bpm); }
+
+// one play-through. mode "lit": next key lights up. mode "names": names only, it lights after 2 misses.
+S.song = (s, mode) => ({ keys: true, labels: mode === "lit", render(){
+  const sq = songSeq(s), N = sq.length, ns = sq.map(x => x.n); let k = 0, miss = 0, errs = 0;
+  h(`<div class="kicker">${SONG_LEVELS[s.level]} · ${mode === "lit" ? "Step 1 of 2" : "Step 2 of 2"}</div><h1>${s.title}</h1>
+    <p>${mode === "lit" ? "Play the lit key. The song waits for you." : "No lights now. Follow the names."}</p>
+    <div class="songwin" id="win"></div>
+    <div class="sbar songbar"><div id="songpb" style="width:0%"></div></div>
+    <div class="row" style="justify-content:center;gap:10px;margin-top:12px"><button class="btn ghost" id="hear">Hear it</button><button class="btn ghost" id="restart">Start over</button></div>
+    <div class="feedback" id="fb"></div>${footer("Continue", false)}`); wireFooter();
+  fitKeys(Math.min(...ns), Math.max(...ns));
+  const flat = ns.some(n => [1, 3, 6, 8, 10].includes(pc(n))) && s.id !== "elise" && s.id !== "greens" && s.id !== "minuet";
+  const show = () => {
+    const from = Math.max(0, Math.min(k - 2, N - 9)), to = Math.min(N, from + 9);
+    $("#win").innerHTML = ns.slice(from, to).map((n, j) => { const i = from + j; return `<span class="tok ${i === k ? "cur" : i < k ? "done" : ""}">${nm(n, flat)}</span>`; }).join("");
+    $("#songpb").style.width = Math.round(k / N * 100) + "%";
+    setHints(k < N && (mode === "lit" || miss >= 2) ? [ns[k]] : []);
+  };
+  show();
+  $("#hear").onclick = () => { clearLater(); playSong(s); };
+  $("#restart").onclick = () => { clearLater(); k = 0; miss = 0; errs = 0; fb("", ""); show(); };
+  this.onNote = n => { if(k >= N) return;
+    if(n === ns[k]){ k++; miss = 0; fb("", ""); show();
+      if(k >= N){ setHints([]); saveSong(s.id, errs); fb("good", errs === 0 ? "Perfect, no mistakes!" : `Done! ${errs} ${errs === 1 ? "mistake" : "mistakes"}.`); enableNext(); } }
+    else { flash(n, "no"); miss++; errs++; fb("bad", miss >= 2 && mode !== "lit" ? "It's the lit key." : "Not that one."); if(miss === 2) show(); } };
+  this.cleanup = () => { setHints([]); clearLater(); };
+  this.auto = () => { if(k < N){ press(ns[k]); release(ns[k]); } };
+} });
+const songScreens = s => [
+  { render(){ h(`<div class="kicker">Song · ${SONG_LEVELS[s.level]}</div><h1>${s.title}</h1><p>Listen first. Then play it in two steps.</p>
+      <div class="row" style="justify-content:center;margin-top:8px"><button class="btn ghost" id="hear">Hear it</button></div>${footer("Start")}`); wireFooter();
+      $("#hear").onclick = () => playSong(s); this.cleanup = clearLater; }, keys: true },
+  S.song(s, "lit"),
+  S.song(s, "names"),
+  { noKb: true, render(){ const b = songBest(s.id); const i = SONGS.indexOf(s), nx = SONGS[i + 1];
+      h(`<div class="kicker">Song complete</div><h1>You played ${s.title}</h1>${b ? `<div class="card stat"><div><b>${b.best}</b>fewest mistakes</div></div>` : ""}
+      <div class="footer"><button class="btn ghost" id="again">Again</button><button class="btn coral" id="next">${nx ? "Next song" : "All songs"}</button></div>`);
+      $("#again").onclick = () => go(1); $("#next").onclick = () => nx ? startLesson("song:" + nx.id) : showSongs(); } },
+];
+SONGS.forEach(s => { LESSONS["song:" + s.id] = songScreens(s); });
+
+function showSongs(){
+  view("songs"); const p = load();
+  const groups = [1, 2, 3].map(l => `<div class="stages"><h2>${SONG_LEVELS[l]}</h2>${SONGS.filter(s => s.level === l).map(s => { const b = p.songs?.[s.id];
+    return `<div class="card stagecard open" data-song="${s.id}"><span class="n ${b ? "full" : ""}">${b ? "✓" : "♪"}</span><span class="sinfo"><b>${s.title}</b><span>${songSeq(s).length} notes${b ? ` · best: ${b.best} ${b.best === 1 ? "mistake" : "mistakes"}` : ""}</span></span><span class="lock">›</span></div>`; }).join("")}</div>`).join("");
+  h(`<div class="homehead"><h1>Songs</h1><p class="muted" style="margin:4px 0 0">Easy to harder. Right hand.</p></div>${groups}`);
+  headerNav(`<a href="#" class="allst" id="tohome">‹ Home</a>`); document.getElementById("tohome").onclick = e => { e.preventDefault(); showHome(); };
+  screenEl.querySelectorAll("[data-song]").forEach(n => n.onclick = () => startLesson("song:" + n.dataset.song));
+  pushNav({ v: "songs" });
+}
+
+// ---------------- Reference ----------------
+const REF_ROOTS = [60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71];
+const rootName = n => nm(n, FLAT_KEYS.has(pc(n)));
+// [label, half steps from root, symbol suffix, full name]
+const REF_CHORDS = { major: [[0, 4, 7], "", "major"], minor: [[0, 3, 7], "m", "minor"], dim: [[0, 3, 6], "°", "diminished"], aug: [[0, 4, 8], "+", "augmented"], sus2: [[0, 2, 7], "sus2", "suspended 2nd"], sus4: [[0, 5, 7], "sus4", "suspended 4th"],
+  dom7: [[0, 4, 7, 10], "7", "dominant 7th"], maj7: [[0, 4, 7, 11], "maj7", "major 7th"], m7: [[0, 3, 7, 10], "m7", "minor 7th"], m7b5: [[0, 3, 6, 10], "m7♭5", "half-diminished"], dim7: [[0, 3, 6, 9], "°7", "diminished 7th"] };
+const REF_SCALES = { "Major": MAJOR, "Natural minor": NAT_MIN, "Harmonic minor": HARM_MIN, "Major pentatonic": PENTA, "Minor pentatonic": MIN_PENTA, "Blues": BLUES };
+const REF_CIRCLE = [["C", 0, 0, "Am"], ["G", 7, 1, "Em"], ["D", 2, 2, "Bm"], ["A", 9, 3, "F♯m"], ["E", 4, 4, "C♯m"], ["B", 11, 5, "G♯m"], ["F♯", 6, 6, "D♯m"], ["D♭", 1, -5, "B♭m"], ["A♭", 8, -4, "Fm"], ["E♭", 3, -3, "Cm"], ["B♭", 10, -2, "Gm"], ["F", 5, -1, "Dm"]];
+const REF_SHARPS = ["F♯", "C♯", "G♯", "D♯", "A♯", "E♯"], REF_FLATS = ["B♭", "E♭", "A♭", "D♭", "G♭", "C♭"];
+const LETTER_SPELL = (root, steps, rootLabel) => { // spell a 7-note scale with one of each letter
+  if(steps.length !== 7) return steps.map(x => rootName(root + x));
+  const L = ["C", "D", "E", "F", "G", "A", "B"], li = L.indexOf(rootLabel[0]);
+  return steps.map((x, i) => { const letter = L[(li + i) % 7], want = pc(root + x), base0 = SONG_PCN[letter]; let d = ((want - base0 + 18) % 12) - 6;
+    return letter + (d === 1 ? "♯" : d === 2 ? "𝄪" : d === -1 ? "♭" : d === -2 ? "𝄫" : ""); });
+};
+let refTab = "chords", refRoot = 60, refQ = "major", refScale = "Major", refKey = 0;
+const chips = (items, cur, attr) => `<div class="chips">${items.map(([v, l]) => `<button class="chip ${String(v) === String(cur) ? "on" : ""}" data-${attr}="${v}">${l}</button>`).join("")}</div>`;
+const REF = [{ keys: true, labels: "all", render(){
+  const self = this;
+  const tabs = [["notes", "Notes"], ["chords", "Chords"], ["scales", "Scales"], ["circle", "Circle of fifths"], ["intervals", "Intervals"], ["terms", "Terms"]];
+  const draw = () => {
+    clearLater(); setHints([]); self.onNote = null;
+    let body = "";
+    if(refTab === "notes"){
+      body = `<p>White keys repeat C D E F G A B. A black key is the white key below it, sharp (♯), or the one above it, flat (♭).</p>
+        <div class="card" style="text-align:center"><span class="big" id="nn">Play a key</span><p class="muted" id="nh" style="margin:6px 0 0"></p></div>`;
+      self.onNote = n => { $("#nn").textContent = isBlack(n) ? `${nm(n)} / ${nm(n, true)}` : nm(n); $("#nh").textContent = `${nmo(n)} · ${freq(n).toFixed(1)} Hz`; };
+    } else if(refTab === "chords"){
+      const [iv, sym, full] = REF_CHORDS[refQ], ns = iv.map(x => refRoot + x), jumps = iv.slice(1).map((x, i) => x - iv[i]).join(" + ");
+      body = chips(REF_ROOTS.map(r => [r, rootName(r)]), refRoot, "root") + chips(Object.entries(REF_CHORDS).map(([q, v]) => [q, { dom7: "7", m7b5: "m7♭5" }[q] || q]), refQ, "q") +
+        `<div class="card refout"><b><span data-notr>${rootName(refRoot)}</span> ${full}</b><span>Symbol: <span data-notr>${rootName(refRoot)}${sym}</span> · Notes: <span data-notr>${ns.map(rootName).join(" ")}</span></span><span class="muted">Half steps: ${jumps}</span></div>${stepsSvg(ns, { counts: true, flat: FLAT_KEYS.has(pc(refRoot)) })}`;
+      after(80, () => { setHints(ns); chord(ns, 1.4); });
+    } else if(refTab === "scales"){
+      const st = REF_SCALES[refScale], ns = [...st, 12].map(x => refRoot + x), gaps = st.map((x, i) => (st[i + 1] ?? 12) - x).join(" ");
+      body = chips(REF_ROOTS.map(r => [r, rootName(r)]), refRoot, "root") + chips(Object.keys(REF_SCALES).map(q => [q, q]), refScale, "scale") +
+        `<div class="card refout"><b>${rootName(refRoot)} ${refScale.toLowerCase()}</b><span data-notr>${LETTER_SPELL(refRoot, st, rootName(refRoot)).join(" ")}</span><span class="muted">Steps: ${gaps}</span></div>`;
+      after(80, () => walk(ns, 260));
+    } else if(refTab === "circle"){
+      const [K, p, acc, rel] = REF_CIRCLE[refKey];
+      const sig = acc > 0 ? `${acc} ${acc === 1 ? "sharp" : "sharps"}: ${REF_SHARPS.slice(0, acc).join(" ")}` : acc < 0 ? `${-acc} ${acc === -1 ? "flat" : "flats"}: ${REF_FLATS.slice(0, -acc).join(" ")}` : "No sharps or flats";
+      const spell = LETTER_SPELL(60 + p, MAJOR, K), q = ["", "m", "m", "", "", "m", "°"];
+      body = `<p>Clockwise, each key is a 5th higher and adds one sharp. Tap a key.</p>${refCircleSvg(refKey)}
+        <div class="card refout"><b data-notr>${K} major · ${rel}</b><span>${sig}</span><span class="muted">Chords: <span data-notr>${spell.map((x, i) => x + q[i]).join("  ")}</span></span></div>`;
+      after(80, () => walk([...MAJOR, 12].map(x => 60 + p + x), 220));
+    } else if(refTab === "intervals"){
+      body = `<p>From C. Tap to hear.</p><div class="ivgrid">${[["unison", 0], ...INTV].map(([n, st]) => `<button class="choice iv" data-iv="${st}"><b>${st}</b> ${n}</button>`).join("")}</div>`;
+    } else {
+      body = `<div class="terms">${[["pp", "pianissimo", "very soft"], ["p", "piano", "soft"], ["mp", "mezzo piano", "medium soft"], ["mf", "mezzo forte", "medium loud"], ["f", "forte", "loud"], ["ff", "fortissimo", "very loud"], ["cresc.", "crescendo", "get louder"], ["dim.", "diminuendo", "get softer"],
+        ["Largo", "", "very slow"], ["Adagio", "", "slow"], ["Andante", "", "walking pace"], ["Moderato", "", "medium"], ["Allegro", "", "fast"], ["Presto", "", "very fast"], ["legato", "", "smooth, connected"], ["staccato", "", "short, detached"], ["BPM", "", "beats per minute"]]
+        .map(([a, b, c]) => `<div class="term"><b data-notr>${a}</b><span>${b ? `<i data-notr>${b}</i> · ` : ""}${c}</span></div>`).join("")}</div>`;
+    }
+    $("#refbody").innerHTML = body;
+    screenEl.querySelectorAll("[data-root]").forEach(b => b.onclick = () => { refRoot = +b.dataset.root; draw(); });
+    screenEl.querySelectorAll("[data-q]").forEach(b => b.onclick = () => { refQ = b.dataset.q; draw(); });
+    screenEl.querySelectorAll("[data-scale]").forEach(b => b.onclick = () => { refScale = b.dataset.scale; draw(); });
+    screenEl.querySelectorAll("[data-ck]").forEach(b => b.onclick = () => { refKey = +b.dataset.ck; draw(); });
+    screenEl.querySelectorAll("[data-iv]").forEach(b => b.onclick = () => { const st = +b.dataset.iv; setHints([60, 60 + st]); playNote(60, 0.6); after(500, () => playNote(60 + st, 0.8)); after(1100, () => chord([60, 60 + st], 1)); });
+    screenEl.querySelectorAll("[data-tab]").forEach(b => b.classList.toggle("on", b.dataset.tab === refTab));
+  };
+  h(`<h1>Reference</h1><div class="tabs">${tabs.map(([v, l]) => `<button class="tab" data-tab="${v}">${l}</button>`).join("")}</div><div id="refbody"></div>`);
+  screenEl.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { refTab = b.dataset.tab; draw(); });
+  fitKeys(60, 84); draw();
+  this.cleanup = () => { clearLater(); setHints([]); };
+} }];
+function refCircleSvg(sel){
+  const R = 118, r = 78, c = 150; let s = `<circle cx="${c}" cy="${c}" r="${R + 22}" fill="var(--card)" stroke="var(--line)" stroke-width="2"/><circle cx="${c}" cy="${c}" r="${r - 22}" fill="var(--soft)"/>`;
+  REF_CIRCLE.forEach(([K, , acc, rel], i) => { const a = (i / 12) * 2 * Math.PI - Math.PI / 2, x = c + R * Math.cos(a), y = c + R * Math.sin(a), x2 = c + r * Math.cos(a), y2 = c + r * Math.sin(a), on = i === sel;
+    s += `<g data-ck="${i}" style="cursor:pointer"><circle cx="${x}" cy="${y}" r="21" fill="${on ? "var(--coral)" : "var(--card)"}" stroke="${on ? "var(--coral)" : "var(--ink)"}" stroke-width="2"/><text x="${x}" y="${y + 6}" text-anchor="middle" font-size="17" font-weight="800" fill="${on ? "#fff" : "var(--ink)"}">${K}</text>
+      <text x="${x2}" y="${y2 + 5}" text-anchor="middle" font-size="13" font-weight="600" fill="var(--ink2)">${rel}</text></g>`; });
+  s += `<text x="${c}" y="${c - 4}" text-anchor="middle" font-size="12" fill="var(--ink2)">outer: major</text><text x="${c}" y="${c + 12}" text-anchor="middle" font-size="12" fill="var(--ink2)">inner: minor</text>`;
+  return `<svg viewBox="0 0 300 300" width="100%" style="max-width:320px;display:block;margin:4px auto 10px">${s}</svg>`;
+}
+LESSONS["ref"] = REF;
+function showRef(){ startLesson("ref"); }
+
+// home: add Songs + Reference cards under "Up next"
+const _showHome = showHome;
+showHome = function(){
+  _showHome();
+  const p = load(), sd = SONGS.filter(s => p.songs?.[s.id]).length;
+  const extra = document.createElement("div"); extra.className = "extras";
+  extra.innerHTML = `<div class="card xcard" id="tosongs"><span class="xi">♪</span><b>Songs</b><span>${sd} of ${SONGS.length} played</span></div>
+    <div class="card xcard" id="toref"><span class="xi">≡</span><b>Reference</b><span>Notes, chords, scales, circle of fifths</span></div>`;
+  const st = screenEl.querySelector(".stages"); st.parentNode.insertBefore(extra, st);
+  translateTree?.(extra);
+  $("#tosongs").onclick = showSongs; $("#toref").onclick = showRef;
+};
+
 Object.keys(NEWL).forEach(k => { LESSONS[k] = NEWL[k]; READY.add(k); });
 function view(v){ current?.cleanup?.(); if(current){ current.cleanup = null; current.onNote = null; } current = null; setHints([]); document.body.className = "v-" + v; window.scrollTo(0, 0); }
 function showWelcome(){
@@ -3683,7 +3878,7 @@ function showPath(){
   pushNav({ v: "path" });
 }
 function startLesson(id = "1.1"){ lessonId = id; screens = LESSONS[id]; document.body.className = "v-lesson"; go(0); }
-document.getElementById("close").onclick = showPath;
+document.getElementById("close").onclick = () => lessonId.startsWith("song:") ? showSongs() : lessonId === "ref" ? showHome() : showPath();
 document.getElementById("home").onclick = () => load().welcomed ? showHome() : showWelcome();
 document.addEventListener("pointerdown", () => audio(), { once: true });
 buildKeyboard();
