@@ -2112,21 +2112,21 @@ const fb = (cls, msg) => { const f = $("#fb"); if(f){ f.className = "feedback " 
 // Parts are drawn separately, then blurred and re-thresholded so they melt into one smooth outline.
 let handN = 0;
 function handSvg(side = "R", hl = [], size = 170){
-  const F = [ { x: 58, y: 196, a: -38, L: 78, wb: 30, wt: 22 }, { x: 76, y: 122, a: -11, L: 80, wb: 21, wt: 18 }, { x: 99, y: 116, a: -2, L: 90, wb: 21, wt: 18 },
-              { x: 121, y: 119, a: 7, L: 84, wb: 20, wt: 17 }, { x: 141, y: 131, a: 16, L: 66, wb: 18, wt: 15 } ];
-  const mir = side === "L", X = x => mir ? 160 - x : x, rad = d => d * Math.PI / 180, id = "hf" + (++handN);
+  const F = [ { x: 60, y: 192, a: -44, L: 70, wb: 29, wt: 23 }, { x: 70, y: 121, a: -8, L: 82, wb: 19, wt: 17 }, { x: 91, y: 116, a: -1, L: 90, wb: 19, wt: 17 },
+              { x: 112, y: 119, a: 6, L: 85, wb: 18, wt: 16 }, { x: 131, y: 128, a: 13, L: 66, wb: 16, wt: 14 } ];
+  const mir = side === "L", X = x => mir ? 200 - x : x, rad = d => d * Math.PI / 180, id = "hf" + (++handN);
   const rot = f => `transform="rotate(${f.a} ${f.x} ${f.y})"`;
   const cap = (f, t0 = -0.25) => { const w = f.wb + (f.wt - f.wb) * Math.max(t0, 0), y = f.y - f.L * t0, r = f.wt / 2, ty = f.y - f.L + r;
     return `<path ${rot(f)} d="M${f.x - w / 2},${y} L${f.x - r},${ty} A${r} ${r} 0 0 1 ${f.x + r},${ty} L${f.x + w / 2},${y} Z"/>`; };
-  const body = F.map(f => cap(f)).join("") + `<path d="M66,128 Q100,112 150,134 C156,170 152,205 140,226 L138,272 L86,272 L84,232 C68,222 56,200 60,170 Z"/><ellipse cx="76" cy="200" rx="22" ry="30"/>`;
+  const body = F.map(f => cap(f)).join("") + `<path d="M60,124 Q98,108 142,130 C148,165 145,200 134,222 L131,272 L73,272 L70,228 C60,214 55,190 57,165 Z"/><ellipse cx="70" cy="186" rx="16" ry="28"/>`;
   const glow = F.map((f, i) => hl.includes(i + 1) ? cap(f, i ? 0.06 : 0.38) : "").join("");
   const nails = F.map(f => `<ellipse ${rot(f)} cx="${f.x}" cy="${f.y - f.L + f.wt * 0.6}" rx="${f.wt * 0.27}" ry="${f.wt * 0.38}" fill="var(--skin2)" stroke="var(--skinline)" stroke-width="1" stroke-opacity=".6"/>`).join("");
   const melt = (n, blur, cut) => `<filter id="${id + n}" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="${blur}"/><feColorMatrix type="matrix" values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 20 ${cut}"/></filter>`;
-  const badges = F.map((f, i) => { const d = f.L + 20, x = X(f.x + Math.sin(rad(f.a)) * d), y = f.y - Math.cos(rad(f.a)) * d, on = hl.includes(i + 1);
-    return `<circle cx="${x}" cy="${y}" r="15" fill="${on ? "var(--coral)" : "var(--ink)"}"/><text x="${x}" y="${y + 7}" text-anchor="middle" font-size="21" font-weight="800" fill="#fff">${i + 1}</text>`; }).join("");
-  return `<figure class="hand"><svg viewBox="-32 -20 224 296" width="${size}" height="${Math.round(size * 296 / 224)}" aria-label="${mir ? "Left" : "Right"} hand">
+  const badges = F.map((f, i) => { const d = f.L + 19, x = X(f.x + Math.sin(rad(f.a)) * d), y = f.y - Math.cos(rad(f.a)) * d, on = hl.includes(i + 1);
+    return `<circle cx="${x}" cy="${y}" r="14" fill="${on ? "var(--coral)" : "var(--ink)"}"/><text x="${x}" y="${y + 7}" text-anchor="middle" font-size="20" font-weight="800" fill="#fff">${i + 1}</text>`; }).join("");
+  return `<figure class="hand"><svg viewBox="-20 -22 240 298" width="${size}" height="${Math.round(size * 298 / 240)}" aria-label="${mir ? "Left" : "Right"} hand">
     <defs>${melt("o", 3.6, -7)}${melt("s", 3.6, -10)}${melt("g", 2, -10)}</defs>
-    <g ${mir ? `transform="translate(160,0) scale(-1,1)"` : ""}><g filter="url(#${id}o)" fill="var(--skinline)">${body}</g><g filter="url(#${id}s)" fill="var(--skin)">${body}</g>
+    <g ${mir ? `transform="translate(200,0) scale(-1,1)"` : ""}><g filter="url(#${id}o)" fill="var(--skinline)">${body}</g><g filter="url(#${id}s)" fill="var(--skin)">${body}</g>
     ${glow ? `<g filter="url(#${id}g)" fill="var(--coral)">${glow}</g>` : ""}${nails}</g>${badges}</svg><figcaption>${mir ? "Left" : "Right"} hand</figcaption></figure>`;
 }
 
