@@ -288,6 +288,7 @@ figure.hand figcaption{font-size:13px;font-weight:600;color:var(--ink2);margin-t
 .cdot{width:16px;height:16px;border-radius:50%;background:var(--bad);flex:none}.cdot.on{background:var(--good)}
 :root{--skin:#F6DCC8;--skin2:#FBEDE3;--skinline:#C99C82}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--skin:#D9B49C;--skin2:#EACBB6;--skinline:#8F6A55}}
+.sides{display:flex;flex-direction:column;gap:10px;align-items:center}figure.side-hand{margin:0;width:min(100%,360px)}figure.side-hand svg{width:100%;height:auto;display:block}figure.side-hand figcaption{text-align:center;font-size:14px;font-weight:600;color:var(--ink2)}
 </style>
 </head>
 <body>
@@ -2127,6 +2128,21 @@ function handSvg(side = "R", hl = [], size = 150){
     ${glow ? `<g clip-path="url(#${id})" opacity=".85">${glow}</g>` : ""}</g>${badges}</svg><figcaption>${mir ? "Left" : "Right"} hand</figcaption></figure>`;
 }
 
+// ---- side view of a hand on the keys: curved (good) vs flat (bad) ----
+// Curved outline traced from a free Pexels photo (pexels.com/photo/a-person-playing-the-keyboard-7178767);
+// the flat version straightens the same fingers.
+const SIDE_HAND = { good: { d: "M0,98C13,71 52,94 80,92C108,90 140,88 170,86C200,84 232,82 260,80C288,78 315,75 340,72C365,69 390,66 410,64C430,62 443,61 460,62C477,63 492,65 510,68C528,71 549,74 565,78C581,82 594,86 605,92C616,98 622,103 630,112C638,121 646,133 655,145C664,157 676,171 685,182C694,193 703,203 712,212C721,221 731,230 738,238C745,246 750,252 752,258C754,264 751,269 748,272C745,275 740,277 735,276C730,275 724,272 718,268C712,264 707,258 700,252C693,246 685,238 678,232C671,226 660,217 658,218C656,219 661,231 664,238C667,245 674,254 678,262C682,270 687,280 690,288C693,296 696,305 696,312C696,319 694,325 690,328C686,331 680,332 675,330C670,328 664,324 660,318C656,312 653,303 648,295C643,287 636,276 630,270C624,264 617,261 612,258C607,255 602,251 598,252C594,253 592,259 590,264C588,269 588,278 586,284C584,290 582,298 578,302C574,306 569,310 565,310C561,310 556,307 552,303C548,299 544,291 540,284C536,277 531,268 525,262C519,256 514,249 505,245C496,241 481,239 470,240C459,241 452,246 440,250C428,254 418,259 400,262C382,265 355,268 330,270C305,272 277,273 250,272C223,271 197,265 170,262C143,259 118,258 90,256C62,254 15,278 0,252L0,98Z", lines: "M598,252 Q570,200 540,168 M658,218 Q636,180 606,150" },
+                    bad: { d: "M0,98C13,71 52,94 80,92C108,90 140,88 170,86C200,84 232,82 260,80C288,78 315,75 340,72C365,69 390,66 410,64C430,62 443,61 460,62C477,63 492,65 510,68C528,71 543,72 565,78C587,84 615,95 640,104C665,113 693,124 715,132C737,140 758,146 770,152C782,158 783,161 784,166C785,171 780,177 776,180C772,183 773,183 760,182C747,181 720,176 700,174C680,172 660,169 640,170C620,171 598,173 580,178C562,183 545,192 530,200C515,208 502,218 490,225C478,232 470,236 460,240C450,244 440,248 430,252C420,256 417,259 400,262C383,265 355,268 330,270C305,272 277,273 250,272C223,271 197,265 170,262C143,259 118,258 90,256C62,254 15,278 0,252L0,98Z", lines: "M560,176 Q640,150 760,170 M580,140 Q660,128 740,140" } };
+function sideHandSvg(kind){
+  const H = SIDE_HAND[kind], ok = kind === "good";
+  const ky = ok ? 322 : 183, kx = ok ? 470 : 600, keys = `<rect x="${kx}" y="${ky}" width="${840 - kx}" height="40" rx="6" fill="#fff" stroke="var(--ink2)" stroke-width="3"/>${[1, 2, 3, 4].map(i => `<line x1="${kx + i * (840 - kx) / 5}" y1="${ky}" x2="${kx + i * (840 - kx) / 5}" y2="${ky + 40}" stroke="var(--line)" stroke-width="2"/>`).join("")}`;
+  return `<figure class="side-hand"><svg viewBox="${ok ? "40 40 790 330" : "40 40 790 250"}" aria-label="${ok ? "Curved fingers" : "Flat fingers"}">${keys}
+    <path d="${H.d}" fill="var(--skin)" stroke="var(--skinline)" stroke-width="4" stroke-linejoin="round"/>
+    <path d="${H.lines}" fill="none" stroke="var(--skinline)" stroke-width="3" stroke-linecap="round" opacity=".8"/>
+    <circle cx="780" cy="80" r="30" fill="${ok ? "var(--good)" : "var(--bad)"}"/><text x="780" y="94" text-anchor="middle" font-size="40" font-weight="800" fill="#fff">${ok ? "✓" : "✗"}</text>
+    </svg><figcaption>${ok ? "Curved: play on the fingertips" : "Flat: weak and slow"}</figcaption></figure>`;
+}
+
 // ===================== screen factories =====================
 const S = {};
 const kick = k => k ? `<div class="kicker">${k}</div>` : "";
@@ -2534,7 +2550,7 @@ NEWL["2.2"] = [
 NEWL["2.3"] = [
   S.intro(2, "Hands and fingers", "Your fingers have numbers."),
   S.info("Thumbs are 1", "Then 2, 3, 4, up to 5 on the little finger.", { html: `<div class="cols">${handSvg("L")}${handSvg("R")}</div>` }),
-  S.info("Curve your fingers", "Like holding a ball. Play with the fingertips.", { html: `<div class="cols">${handSvg("R")}</div>` }),
+  S.info("Curve your fingers", "Like holding a ball. Play with the fingertips.", { html: `<div class="sides">${sideHandSvg("good")}${sideHandSvg("bad")}</div>` }),
   S.quiz("Which finger is 3?", ["Thumb", "Middle finger", "Little finger"], 1, "Yes. 1 is the thumb, so 3 is the middle."),
   S.quiz("And 5?", ["Little finger", "Thumb", "Index finger"], 0, "Right. 5 is the little finger."),
   S.info("Right hand on C", "Thumb on middle C. One finger per white key.", { keys: true, labels: true, hints: CPOS, html: `<div class="cols">${handSvg("R", [1])}</div>` }),
