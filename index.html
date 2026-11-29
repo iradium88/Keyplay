@@ -863,7 +863,7 @@ new MutationObserver(ms => { if(LANG === "en") return; for(const m of ms){ if(m.
 document.addEventListener("DOMContentLoaded", applyLang);
 applyLang();
 
-const APP_VERSION = "0.8.7"; // set by build.py from src/VERSION
+const APP_VERSION = "0.8.8"; // set by build.py from src/VERSION
 function h(html){ const hn = document.getElementById("hnav"); if(hn) hn.innerHTML = ""; screenEl.innerHTML = html; return screenEl; }
 // optional link on the right of the logo row (set after h())
 function headerNav(html){ const hn = document.getElementById("hnav"); hn.innerHTML = html; translateTree(hn); return hn; }
@@ -994,12 +994,12 @@ const L12 = [
       <div class="card row" style="gap:8px;justify-content:center;flex-wrap:nowrap">
         <button class="btn" data-li="0" data-r="2" style="flex:1;margin:0;padding:0 8px">2</button>
         <button class="btn" data-li="1" data-r="20" style="flex:1;margin:0;padding:0 8px">20</button>
-        <button class="btn" data-li="2" data-r="2000" style="flex:1;margin:0;padding:0 8px">2,000</button>
+        <button class="btn" data-li="2" data-r="200" style="flex:1;margin:0;padding:0 8px">200</button>
       </div>
       <div class="choices">
         <button class="choice" data-a="0">2 a second</button>
         <button class="choice" data-a="1">20 a second</button>
-        <button class="choice" data-a="0">2,000 a second</button>
+        <button class="choice" data-a="0">200 a second</button>
       </div><div class="feedback" id="fb"></div>
       ${footer("Continue", false)}`); wireFooter();
       screenEl.querySelectorAll(".choice").forEach(b => b.onclick = () => {
