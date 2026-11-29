@@ -441,8 +441,8 @@ body.songpg .kbbar{display:none}
 .mainrow{justify-content:center;gap:10px;margin-top:14px;min-height:52px}
 .songfoot .nextstep{flex:1;background:var(--soft);color:var(--ink2);box-shadow:none}
 .songfoot .nextstep.done{background:var(--good);color:#fff;box-shadow:0 4px 0 var(--good-dark)}
-.songfoot .nextstep.pop{animation:pop .35s ease}
-@keyframes pop{0%{transform:scale(1)}50%{transform:scale(1.06)}100%{transform:scale(1)}}
+.songfoot .nextstep.pop{animation:songglow .6s ease}
+@keyframes songglow{0%{filter:brightness(1)}40%{filter:brightness(1.25)}100%{filter:brightness(1)}}
 .gear{background:none;border:0;color:var(--ink2);cursor:pointer;padding:6px;border-radius:10px;display:flex}.gear:hover{background:var(--soft);color:var(--ink)}
 .setcard{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px 16px;margin-bottom:12px}
 .setcard.confirm{border-color:var(--bad)}
@@ -862,7 +862,7 @@ new MutationObserver(ms => { if(LANG === "en") return; for(const m of ms){ if(m.
 document.addEventListener("DOMContentLoaded", applyLang);
 applyLang();
 
-const APP_VERSION = "0.8.5"; // set by build.py from src/VERSION
+const APP_VERSION = "0.8.6"; // set by build.py from src/VERSION
 function h(html){ const hn = document.getElementById("hnav"); if(hn) hn.innerHTML = ""; screenEl.innerHTML = html; return screenEl; }
 // optional link on the right of the logo row (set after h())
 function headerNav(html){ const hn = document.getElementById("hnav"); hn.innerHTML = html; translateTree(hn); return hn; }
@@ -2285,13 +2285,32 @@ function go(i){
   document.body.classList.toggle("songpg", lessonId.startsWith("song:"));
   pushNav({ v: "lesson", id: lessonId, i });
 }
+// every screen has its own link: #2.4.5 (lesson screen), #S15.1 (song screen), #R (reference), #home, #songs, #settings, #stage3, #daily
+function hashFor(st){
+  if(st.v === "lesson"){ const id = st.id;
+    if(/^\d/.test(id)) return `#${id}.${st.i + 1}`;
+    if(id.startsWith("song:")) return `#S${SONGS.findIndex(x => "song:" + x.id === id) + 1}.${st.i + 1}`;
+    return id === "ref" ? "#R" : "#" + id; }
+  return st.v === "path" ? `#stage${st.s || ""}` : "#" + st.v;
+}
+function routeHash(hs){
+  const h = decodeURIComponent(hs || "").replace(/^#/, ""); let m;
+  if((m = h.match(/^(\d+\.\d+)(?:\.(\d+))?$/)) && LESSONS[m[1]]){ startLesson(m[1]); if(m[2]) go(Math.min(LESSONS[m[1]].length, +m[2]) - 1); return true; }
+  if((m = h.match(/^S(\d+)(?:\.(\d+))?$/i)) && SONGS[+m[1] - 1]){ startLesson("song:" + SONGS[+m[1] - 1].id); if(m[2]) go(Math.min(5, +m[2]) - 1); return true; }
+  if(/^R\d*$/i.test(h)){ startLesson("ref"); return true; }
+  if((m = h.match(/^stage(\d+)$/))){ showPath(+m[1]); return true; }
+  if(h === "songs"){ showSongs(); return true; } if(h === "settings"){ showSettings(); return true; } if(h === "daily"){ startDaily(); return true; }
+  if(h === "home"){ showHome(); return true; } if(h === "welcome"){ showWelcome(); return true; }
+  if(h.startsWith("lesson")){ startLesson(h.slice(7) || "1.1"); return true; }
+  return false;
+}
 // browser / phone back button walks back through screens
 let navFromPop = false;
 function pushNav(st){
   if(navFromPop) return;
   const cur = history.state, key = JSON.stringify(st);
   if(cur && JSON.stringify(cur) === key) return;
-  try { (cur ? history.pushState : history.replaceState).call(history, st, ""); } catch(e){}
+  try { (cur ? history.pushState : history.replaceState).call(history, st, "", hashFor(st)); } catch(e){}
 }
 window.addEventListener("popstate", e => {
   const st = e.state; if(!st) return; navFromPop = true;
@@ -4043,7 +4062,7 @@ S.songTimed = (s, o) => ({ keys: true, render(){
     $("#why").onclick = () => { $("#math").hidden = !$("#math").hidden; };
     if(pct >= pass) stepDone(2);
     else fb("bad", `Aim for ${pass}% of the notes. Try − for slower.`); };
-  const showBest = () => { const sc = load().songs?.[s.id]?.score?.[lights ? "l" : "f"]; $("#bestl").innerHTML = sc === undefined ? "" : `Best ${sc} / 100`; };
+  const showBest = () => { const sc = load().songs?.[s.id]?.score?.[lights ? "l" : "f"]; $("#bestl").innerHTML = `Best ${lights ? "with highlighted keys" : "without highlights"}: ${sc === undefined ? "none yet" : `<b>${sc}</b> / 100`}`; };
   showBest();
   draw();
   const step = d => { if(run) return; const i = SPEEDS.findIndex(v => Math.abs(v - speed) < 0.01); setSpeed(SPEEDS[Math.max(0, Math.min(SPEEDS.length - 1, (i < 0 ? 5 : i) + d))]); };
@@ -4333,7 +4352,7 @@ document.getElementById("close").onclick = () => exitLesson();
 document.getElementById("home").onclick = () => load().welcomed ? showHome() : showWelcome();
 document.addEventListener("pointerdown", () => audio(), { once: true });
 buildKeyboard();
-if(location.hash.startsWith("#lesson")) startLesson(location.hash.slice(8) || "1.1"); else if(location.hash === "#welcome") showWelcome(); else if(load().welcomed) showHome(); else showWelcome();
+if(!routeHash(location.hash)){ if(load().welcomed) showHome(); else showWelcome(); }
 </script>
 </body>
 </html>
