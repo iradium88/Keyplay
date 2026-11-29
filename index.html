@@ -857,7 +857,7 @@ new MutationObserver(ms => { if(LANG === "en") return; for(const m of ms){ if(m.
 document.addEventListener("DOMContentLoaded", applyLang);
 applyLang();
 
-const APP_VERSION = "0.8.2"; // set by build.py from src/VERSION
+const APP_VERSION = "0.8.3"; // set by build.py from src/VERSION
 function h(html){ const hn = document.getElementById("hnav"); if(hn) hn.innerHTML = ""; screenEl.innerHTML = html; return screenEl; }
 // optional link on the right of the logo row (set after h())
 function headerNav(html){ const hn = document.getElementById("hnav"); hn.innerHTML = html; translateTree(hn); return hn; }
@@ -2662,9 +2662,11 @@ S.rhythm = o => ({ keys: true, labels: o.labels, render(){
     let bi = -1, bd = 9; ons.forEach((x, i) => { if(live.has(i)) return; const d = t - (start + x.at * spb); if(Math.abs(d) < Math.abs(bd)){ bd = d; bi = i; } });
     const win = Math.min(0.17, spb * 0.4);
     if(bi < 0 || Math.abs(bd) >= win){ flash(n, "no"); fb("bad", "Extra press"); return; }
-    live.add(bi); const kind = Math.abs(bd) < 0.07 ? "hit" : bd < 0 ? "early" : "late"; const b = blocks()[bi]; if(b) b.className = "rn " + kind;
+    live.add(bi); presses[presses.length - 1].bi = bi; const kind = Math.abs(bd) < 0.07 ? "hit" : bd < 0 ? "early" : "late"; const b = blocks()[bi]; if(b) b.className = "rn " + kind;
     flash(n, kind === "hit" ? "ok" : "no"); fb(kind === "hit" ? "good" : "bad", kind === "hit" ? "On time" : kind === "early" ? "A bit early" : "A bit late"); };
-  const offH = n => { if(!run) return; for(let i = presses.length - 1; i >= 0; i--) if(presses[i].n === n && !presses[i].off){ presses[i].off = ctx.currentTime; break; } };
+  const offH = n => { if(!run) return; for(let i = presses.length - 1; i >= 0; i--) if(presses[i].n === n && !presses[i].off){ presses[i].off = ctx.currentTime;
+      if(o.holds && presses[i].bi !== undefined){ const x = ons[presses[i].bi], len = presses[i].off - presses[i].t; if(len < x.d * run.spb * 0.6){ const b = blocks()[presses[i].bi]; if(b) b.className = "rn short"; fb("bad", x.d > 1 ? `Let go too soon. Hold for ${x.d} beats.` : "Let go too soon."); } else if(x.d > 1) fb("good", "Held for the full length"); }
+      break; } };
   releaseHooks.add(offH);
   this.auto = () => { $("#go").click(); const { start, spb } = run; ons.forEach(x => { after((start + x.at * spb - ctx.currentTime) * 1000, () => press(K)); after((start + (x.at + x.d * 0.85) * spb - ctx.currentTime) * 1000, () => release(K)); }); };
   this.cleanup = () => { stop(); clearLater(); setHints([]); releaseHooks.delete(offH); };
@@ -2958,9 +2960,9 @@ NEWL["2.4"] = [
 
 NEWL["2.5"] = [
   S.intro(2, "Note lengths", "Some notes last longer than others."),
-  S.info("Quarter note", "Lasts one beat.", { keys: true, html: rhyHtml([1, 1, 1, 1]), play: () => { const m = metro(80, { total: 4 }); range(0, 3).forEach(i => after((m.t0 - ctx.currentTime + i * 0.75) * 1000, () => playNote(60, 0.6))); }, hints: [60] }),
-  S.info("Half note", "Lasts two beats. Count 1-2.", { keys: true, html: rhyHtml([2, 2]), play: () => holdDemo(2), hints: [60] }),
-  S.info("Whole note", "Lasts four beats. Count 1-2-3-4.", { keys: true, html: rhyHtml([4]), play: () => holdDemo(4), hints: [60] }),
+  S.rhythm({ title: "Quarter note: 1 beat", line: "Each box is a note. Its width is how long it lasts. Hear it, then Start and play one per click.", pattern: [1, 1, 1, 1], bpm: 80, holds: true }),
+  S.rhythm({ title: "Half note: 2 beats", line: "Twice as wide. Press on 1, keep holding through 2.", pattern: [2, 2], bpm: 80, holds: true }),
+  S.rhythm({ title: "Whole note: 4 beats", line: "The whole bar. Press on 1, hold through 2, 3, 4.", pattern: [4], bpm: 80, holds: true }),
   S.quiz("How many beats is a half note?", ["1", "2", "4"], 1, "Right. Half of a whole note's four."),
   S.quiz("Which fills exactly 4 beats?", ["Two half notes", "Three quarter notes", "Two whole notes"], 0, "Yes. 2 + 2 = 4."),
   S.rhythm({ title: "Hold for the length", line: "Hold each note until its box ends.", pattern: [2, 2, 1, 1, 2], bpm: 70, holds: true }),
