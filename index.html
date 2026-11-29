@@ -931,7 +931,7 @@ new MutationObserver(ms => { if(LANG === "en") return; for(const m of ms){ if(m.
 document.addEventListener("DOMContentLoaded", applyLang);
 applyLang();
 
-const APP_VERSION = "0.8.22"; // set by build.py from src/VERSION
+const APP_VERSION = "0.8.23"; // set by build.py from src/VERSION
 function h(html){ const hn = document.getElementById("hnav"); if(hn) hn.innerHTML = ""; screenEl.innerHTML = html; return screenEl; }
 // optional link on the right of the logo row (set after h())
 function headerNav(html){ const hn = document.getElementById("hnav"); hn.innerHTML = html; translateTree(hn); return hn; }
@@ -4393,7 +4393,7 @@ LESSONS["addsong"] = [{ keys: true, labels: true, render(){
         <div class="edbar top"><button data-a="play" id="eplay">▶ Play from line</button><button data-a="bar">Play this bar</button><span class="sp"></span><button data-a="del" class="dang" title="Delete (Del)">Delete note</button><button data-a="undo" title="Undo (Ctrl+Z)">↶ Undo</button><button data-a="redo" title="Redo (Ctrl+Y)">↷ Redo</button></div>
         <div class="arow lenrow"><span>Note length</span><div class="seg" id="lenseg">${LEN_STEPS.map(v => `<button data-len="${v}">${LEN_NAME[v]}</button>`).join("")}</div></div>
         <div class="prwrap" id="prwrap"><canvas id="pr" height="260"></canvas></div>
-        <p class="muted edhelp">Add notes: tap an empty spot, or play keys and each one is added at the orange line with the length picked above. Tap a note to pick it: then a length changes it, a key changes its pitch, drag moves it. Gaps become rests by themselves.</p>
+        <p class="muted edhelp">Tap an empty spot to move the orange line there. Add notes: double-tap an empty spot, or play keys and each one is added at the orange line with the length picked above. Tap a note to pick it: then a length changes it, a key changes its pitch, drag moves it. Gaps become rests by themselves.</p>
         <div class="row" style="justify-content:center;gap:10px;margin-top:12px"><button class="btn coral" id="save">${ed ? "Save changes" : "Save song"}</button></div>
       </div></div>
     <div class="feedback" id="fb"></div>`);
@@ -4421,7 +4421,7 @@ LESSONS["addsong"] = [{ keys: true, labels: true, render(){
     g.fillStyle = themeColor("coral"); g.beginPath(); g.moveTo(X(pp) - 6, 0); g.lineTo(X(pp) + 6, 0); g.lineTo(X(pp), 9); g.fill(); };
   const refresh = () => { stopPlay(); notes.sort((a, b) => a.at - b.at); if(sel >= notes.length) sel = notes.length - 1; range(); draw();
     screenEl.querySelector("[data-a=del]").disabled = sel < 0; const lv = sel >= 0 ? notes[sel].d : curLen; screenEl.querySelectorAll("#lenseg button").forEach(b => b.classList.toggle("on", +b.dataset.len === lv)); screenEl.querySelector('[data-a=undo]').disabled = !undo.length; screenEl.querySelector('[data-a=redo]').disabled = !redo.length;
-    setHints(sel >= 0 ? [notes[sel].n] : []); const sq = notes.length ? guessKey(notes) : null; if(!notes.length){ fb("", "Play keys or tap the grid to add notes."); return; } fb("", `${notes.length} notes${sq ? " · " + sq.key : ""} · ${bpm} BPM`); };
+    setHints(sel >= 0 ? [notes[sel].n] : []); const sq = notes.length ? guessKey(notes) : null; if(!notes.length){ fb("", "Play keys, or double-tap the grid, to add notes."); return; } fb("", `${notes.length} ${notes.length === 1 ? "note" : "notes"}${sq ? " · " + sq.key : ""} · ${bpm} BPM`); };
   const snap = () => JSON.stringify(notes), push = () => { undo.push(snap()); if(undo.length > 80) undo.shift(); redo = []; };
   const pickNote = i => { sel = i; if(i >= 0){ ph = notes[i].at; playNote(notes[i].n, 0.4); } };
   // ---- playback from the play line ----
@@ -4437,7 +4437,9 @@ LESSONS["addsong"] = [{ keys: true, labels: true, render(){
     if(p.y < RUL){ stopPlay(); ph = Math.max(0, Math.round(p.b * 2) / 2); sel = -1; refresh(); return; }
     const i = notes.findIndex(x => p.n === x.n && p.b >= x.at && p.b < x.at + x.d);
     if(i >= 0){ const x = notes[i], edge = X(x.at + x.d) - p.x < 10; drag = { i, mode: edge ? "len" : "move", b0: p.b, n0: p.n, at0: x.at, d0: x.d, nn0: x.n, before: snap(), moved: false }; pickNote(i); refresh(); }
-    else { push(); const b = Math.max(0, Math.floor(p.b * 2) / 2), n = Math.max(24, Math.min(96, p.n)); notes = notes.filter(o => o.at !== b); notes.push({ n, at: b, d: curLen }); notes.sort((a, c) => a.at - c.at); pickNote(notes.findIndex(x => x.at === b && x.n === n)); refresh(); } };
+    else { stopPlay(); ph = Math.max(0, Math.floor(p.b * 2) / 2); sel = -1; refresh(); } }; // single tap on empty space: move the play line only
+  cv.ondblclick = e => { if(on) return; const p = at(e); if(p.y < RUL || notes.some(x => p.n === x.n && p.b >= x.at && p.b < x.at + x.d)) return;
+    push(); const b = Math.max(0, Math.floor(p.b * 2) / 2), n = Math.max(24, Math.min(96, p.n)); notes = notes.filter(o => o.at !== b); notes.push({ n, at: b, d: curLen }); notes.sort((a, c) => a.at - c.at); pickNote(notes.findIndex(x => x.at === b && x.n === n)); refresh(); };
   cv.onpointermove = e => { if(!drag) return; const p = at(e), x = notes[drag.i];
     if(drag.mode === "move"){ const nat = Math.max(0, drag.at0 + Math.round((p.b - drag.b0) * 2) / 2), nn = Math.max(24, Math.min(96, drag.nn0 + (p.n - drag.n0)));
       if(nat !== x.at || nn !== x.n){ if(nn !== x.n) playNote(nn, 0.25); x.at = nat; x.n = nn; drag.moved = true; ph = nat; draw(); } }
