@@ -738,7 +738,7 @@ new MutationObserver(ms => { if(LANG === "en") return; for(const m of ms){ if(m.
 document.addEventListener("DOMContentLoaded", applyLang);
 applyLang();
 
-const APP_VERSION = "0.5.2"; // set by build.py from src/VERSION
+const APP_VERSION = "0.5.3"; // set by build.py from src/VERSION
 function h(html){ const hn = document.getElementById("hnav"); if(hn) hn.innerHTML = ""; screenEl.innerHTML = html; return screenEl; }
 // optional link on the right of the logo row (set after h())
 function headerNav(html){ const hn = document.getElementById("hnav"); hn.innerHTML = html; translateTree(hn); return hn; }
@@ -3740,6 +3740,23 @@ const songSeq = s => s._seq || (s._seq = parseSong(s.notes));
 const songBest = id => load().songs?.[id];
 function saveSong(id, miss){ const p = load(); p.songs = p.songs || {}; const b = p.songs[id]; p.songs[id] = { ...(b || {}), done: true, best: b && b.best !== undefined ? Math.min(b.best, miss) : miss }; save(p); }
 let songDemoStop = 0;
+// roll that follows the music while it plays, so you can track the notes by ear and eye
+function listenRoll(cv, s){
+  const sq = songSeq(s), g = cv.getContext("2d"), W = cv.width, H = cv.height, lo = Math.min(...sq.map(x => x.n)), hi = Math.max(...sq.map(x => x.n));
+  const PX = W / 5, LINE = W * 0.22, pad = 16, rowH = Math.min(34, (H - 2 * pad) / Math.max(1, hi - lo + 1) * 1.6), spb = 60 / s.bpm;
+  const Y = n => hi === lo ? H / 2 : pad + (hi - n) / (hi - lo) * (H - 2 * pad - rowH);
+  let t0 = null, raf = 0;
+  const draw = () => { const pos = t0 === null ? -0.5 : (ctx.currentTime - t0) / spb;
+    g.clearRect(0, 0, W, H); g.strokeStyle = themeColor("line");
+    for(let b = Math.ceil(pos - 2); b < pos + 8; b++){ if(b < 0) continue; const x = LINE + (b - pos) * PX; g.lineWidth = b % (s.beats || 4) === 0 ? 2 : 1; g.beginPath(); g.moveTo(x, 4); g.lineTo(x, H - 4); g.stroke(); }
+    sq.forEach(x => { const x0 = LINE + (x.at - pos) * PX, w = Math.max(10, x.d * PX - 6); if(x0 + w < 0 || x0 > W) return;
+      const now = pos >= x.at && pos < x.at + x.d; g.fillStyle = now ? themeColor("coral") : pos > x.at ? themeColor("ink2") : themeColor("muted");
+      g.beginPath(); g.roundRect(x0, Y(x.n), w, rowH, 7); g.fill(); g.fillStyle = "#fff"; g.font = "bold 20px system-ui"; g.textBaseline = "middle"; if(w > 18) g.fillText(nm(x.n, songFlat(s)), x0 + 6, Y(x.n) + rowH / 2 + 1); });
+    g.strokeStyle = themeColor("ink"); g.lineWidth = 3; g.beginPath(); g.moveTo(LINE, 0); g.lineTo(LINE, H); g.stroke();
+    const end = Math.max(...sq.map(x => x.at + x.d)); if(t0 !== null && pos < end + 0.5) raf = requestAnimationFrame(draw); };
+  draw();
+  return { play(){ cancelAnimationFrame(raf); clearLater(); t0 = ctx.currentTime + 0.05; after(50, () => playSeq(sq.map(x => ({ n: x.n, at: x.at, d: x.d })), s.bpm)); draw(); }, stop(){ cancelAnimationFrame(raf); } };
+}
 function playSong(s){ clearLater(); const sq = songSeq(s); return playSeq(sq.map(x => ({ n: x.n, at: x.at, d: x.d })), s.bpm); }
 
 // one play-through. mode "lit": next key lights up. mode "names": names only, it lights after 2 misses.
@@ -3777,7 +3794,7 @@ S.song = (s, mode) => ({ keys: true, labels: mode === "lit", render(){
 // Bar length still shows how long each note is.
 S.songWait = s => ({ keys: true, labels: true, render(){
   const sq = songSeq(s), N = sq.length, lo = Math.min(...sq.map(x => x.n)), hi = Math.max(...sq.map(x => x.n));
-  let k = 0, errs = 0, pos = sq[0].at, raf = 0; const errAt = new Set();
+  let k = 0, errs = 0, pos = sq[0].at, raf = 0, demo = null; const errAt = new Set(), spb = 60 / s.bpm, endB = Math.max(...sq.map(x => x.at + x.d));
   h(`<div class="kicker">Step 1 of 3 · learn the notes</div><h1>${s.title}</h1><p>Play the note on the line. It waits for you. Longer bar, longer note.</p>
     <div class="songstat"><span id="sp">0 played</span><span id="sl">${N} left</span><span id="se">0 mistakes</span></div>
     <div class="rollwrap"><canvas id="roll" width="700" height="190"></canvas></div>
@@ -3789,11 +3806,13 @@ S.songWait = s => ({ keys: true, labels: true, render(){
   const PX = W / 5, LINE = W * 0.22, pad = 16, rowH = Math.min(34, (H - 2 * pad) / Math.max(1, hi - lo + 1) * 1.6);
   const Y = n => hi === lo ? H / 2 : pad + (hi - n) / (hi - lo) * (H - 2 * pad - rowH);
   const draw = () => {
-    const target = k < N ? sq[k].at : sq[N - 1].at + sq[N - 1].d; pos += (target - pos) * 0.18;
+    if(demo !== null && (ctx.currentTime - demo) / spb > endB + 0.3) demo = null;
+    const target = k < N ? sq[k].at : sq[N - 1].at + sq[N - 1].d; if(demo !== null) pos = Math.max(-0.5, (ctx.currentTime - demo) / spb); else pos += (target - pos) * 0.18;
     g.clearRect(0, 0, W, H); g.strokeStyle = themeColor("line");
     for(let b = Math.ceil(pos - 2); b < pos + 8; b++){ if(b < 0) continue; const x = LINE + (b - pos) * PX; g.lineWidth = b % (s.beats || 4) === 0 ? 2 : 1; g.beginPath(); g.moveTo(x, 4); g.lineTo(x, H - 4); g.stroke(); }
     sq.forEach((x, i) => { const x0 = LINE + (x.at - pos) * PX, w = Math.max(10, x.d * PX - 6); if(x0 + w < 0 || x0 > W) return;
-      g.fillStyle = i < k ? themeColor("good") : i === k ? themeColor("coral") : themeColor("muted"); g.beginPath(); g.roundRect(x0, Y(x.n), w, rowH, 7); g.fill();
+      const playing = demo !== null && pos >= x.at && pos < x.at + x.d;
+      g.fillStyle = playing ? themeColor("coral") : demo !== null ? themeColor(pos > x.at ? "ink2" : "muted") : i < k ? themeColor("good") : i === k ? themeColor("coral") : themeColor("muted"); g.beginPath(); g.roundRect(x0, Y(x.n), w, rowH, 7); g.fill();
       if(errAt.has(i)){ g.fillStyle = themeColor("bad"); g.beginPath(); g.arc(x0 + w - 4, Y(x.n) + 2, 5, 0, 7); g.fill(); }
       g.fillStyle = "#fff"; g.font = "bold 20px system-ui"; g.textBaseline = "middle"; if(w > 18) g.fillText(nm(x.n, songFlat(s)), x0 + 6, Y(x.n) + rowH / 2 + 1); });
     g.strokeStyle = themeColor("ink"); g.lineWidth = 3; g.beginPath(); g.moveTo(LINE, 0); g.lineTo(LINE, H); g.stroke();
@@ -3801,9 +3820,9 @@ S.songWait = s => ({ keys: true, labels: true, render(){
   };
   const stat = () => { $("#sp").textContent = `${k} played`; $("#sl").textContent = `${N - k} left`; $("#se").textContent = `${errs} ${errs === 1 ? "mistake" : "mistakes"}`; setHints(k < N ? [sq[k].n] : []); };
   stat(); draw();
-  $("#hear").onclick = () => { clearLater(); playSong(s); };
-  $("#restart").onclick = () => { clearLater(); k = 0; errs = 0; errAt.clear(); fb("", ""); $("#lp").textContent = ""; stat(); };
-  this.onNote = n => { if(k >= N) return; const lp = $("#lp");
+  $("#hear").onclick = () => { clearLater(); demo = ctx.currentTime + 0.05; after(50, () => playSong(s)); };
+  $("#restart").onclick = () => { clearLater(); demo = null; k = 0; errs = 0; errAt.clear(); fb("", ""); $("#lp").textContent = ""; stat(); };
+  this.onNote = n => { if(k >= N) return; if(demo !== null){ demo = null; clearLater(); } const lp = $("#lp");
     if(n === sq[k].n){ lp.className = "lastplay ok"; lp.textContent = `You played ${nm(n, songFlat(s))} ✓`; k++; stat();
       if(k >= N){ saveSong(s.id, errs); lp.textContent = ""; fb("good", errs === 0 ? "Perfect! Now play it in time." : `Done, ${errs} ${errs === 1 ? "mistake" : "mistakes"}. Now play it in time.`); enableNext(); } }
     else { flash(n, "no"); errs++; errAt.add(k); lp.className = "lastplay no"; lp.textContent = `You played ${nm(n, songFlat(s))}. Next is ${nm(sq[k].n, songFlat(s))}.`; stat(); } };
@@ -3815,7 +3834,7 @@ S.songWait = s => ({ keys: true, labels: true, render(){
 S.songTimed = (s, o) => ({ keys: true, labels: !!o.lights, render(){
   const sq = songSeq(s), N = sq.length, bpm = Math.round(s.bpm * (o.speed || 1)), spb = 60 / bpm, bb = s.beats || 4;
   const lo = Math.min(...sq.map(x => x.n)), hi = Math.max(...sq.map(x => x.n)), endBeat = Math.max(...sq.map(x => x.at + x.d));
-  let run = null, m = null, raf = 0, res = [];
+  let run = null, m = null, raf = 0, res = [], demo = null;
   h(`<div class="kicker">${o.step}</div><h1>${s.title}</h1><p>Play each note as it reaches the line. Longer bar, hold longer.</p>
     <div class="songstat"><span id="sp">0 on time</span><span id="sl">${N} notes</span><span id="se">0 missed</span></div>
     <div class="rollwrap"><canvas id="roll" width="700" height="190"></canvas></div>
@@ -3828,13 +3847,13 @@ S.songTimed = (s, o) => ({ keys: true, labels: !!o.lights, render(){
   const Y = n => hi === lo ? H / 2 : pad + (hi - n) / (hi - lo) * (H - 2 * pad - rowH) ;
   const col = r => !r ? null : r.miss ? themeColor("bad") : Math.abs(r.d) < 0.09 ? themeColor("good") : themeColor("warn");
   const draw = () => {
-    const beatNow = run ? (ctx.currentTime - run.start) / spb : -1;
+    const beatNow = run ? (ctx.currentTime - run.start) / spb : demo !== null ? (ctx.currentTime - demo) / spb : -1;
     g.clearRect(0, 0, W, H);
     // bar lines
     g.strokeStyle = css.getPropertyValue("--line"); g.lineWidth = 1;
     for(let b = Math.ceil(beatNow - 2); b < beatNow + 8; b++){ if(b < 0) continue; const x = LINE + (b - beatNow) * PX; g.lineWidth = b % bb === 0 ? 2 : 1; g.beginPath(); g.moveTo(x, 4); g.lineTo(x, H - 4); g.stroke(); }
     sq.forEach((x, i) => { const x0 = LINE + (x.at - beatNow) * PX, w = Math.max(10, x.d * PX - 6); if(x0 + w < 0 || x0 > W) return;
-      const r = res[i], y = Y(x.n), c = col(r) || (o.lights || i === nextIdx() ? css.getPropertyValue("--coral") : themeColor("muted"));
+      const r = res[i], y = Y(x.n), c = col(r) || (demo !== null ? themeColor(beatNow >= x.at && beatNow < x.at + x.d ? "coral" : beatNow > x.at ? "ink2" : "muted") : (o.lights || i === nextIdx() ? themeColor("coral") : themeColor("muted")));
       g.fillStyle = c; g.globalAlpha = r ? 1 : 0.9; g.beginPath(); g.roundRect(x0, y, w, rowH, 7); g.fill(); g.globalAlpha = 1;
       g.fillStyle = "#fff"; g.font = "bold 20px system-ui"; g.textBaseline = "middle"; if(w > 18) g.fillText(nm(x.n, songFlat(s)), x0 + 6, y + rowH / 2 + 1); });
     g.strokeStyle = css.getPropertyValue("--ink"); g.lineWidth = 3; g.beginPath(); g.moveTo(LINE, 0); g.lineTo(LINE, H); g.stroke();
@@ -3843,6 +3862,7 @@ S.songTimed = (s, o) => ({ keys: true, labels: !!o.lights, render(){
       if(o.lights){ const ni = nextIdx(); setHints(ni < N ? [sq[ni].n] : []); }
       if(beatNow > endBeat + 1) return finish();
       raf = requestAnimationFrame(draw); }
+    else if(demo !== null){ if(beatNow > endBeat + 0.5){ demo = null; draw(); } else raf = requestAnimationFrame(draw); }
   };
   const nextIdx = () => { for(let i = 0; i < N; i++) if(!res[i]) return i; return N; };
   const stat = () => { const ok = res.filter(r => r && !r.miss).length, ms = res.filter(r => r && r.miss).length;
@@ -3854,8 +3874,8 @@ S.songTimed = (s, o) => ({ keys: true, labels: !!o.lights, render(){
     if(pct >= (o.pass || 80)){ fb("good", `${pct}% of notes played, ${good} right on time.`); enableNext(); }
     else fb("bad", `${pct}% of notes played. Aim for ${o.pass || 80}%. Try again, or go back and learn the notes.`); };
   draw();
-  $("#hear").onclick = () => { if(run) return; clearLater(); playSeq(sq.map(x => ({ n: x.n, at: x.at, d: x.d })), bpm); };
-  $("#go").onclick = () => { cancelAnimationFrame(raf); m?.stop(); clearLater(); res = []; stat(); fb("", "");
+  $("#hear").onclick = () => { if(run) return; clearLater(); cancelAnimationFrame(raf); demo = ctx.currentTime + 0.05; after(50, () => playSeq(sq.map(x => ({ n: x.n, at: x.at, d: x.d })), bpm)); draw(); };
+  $("#go").onclick = () => { cancelAnimationFrame(raf); m?.stop(); clearLater(); demo = null; res = []; stat(); fb("", "");
     m = metro(bpm, { beats: bb, total: 4 + Math.ceil(endBeat) + 1 }); run = { start: m.t0 + 4 * spb };
     countBadge(run.start, 4, spb); $("#go").textContent = "Restart"; draw(); };
   this.onNote = n => { if(!run) return; const t = ctx.currentTime;
@@ -3868,9 +3888,11 @@ S.songTimed = (s, o) => ({ keys: true, labels: !!o.lights, render(){
 } });
 const songFlat = s => !["elise", "greens", "minuet"].includes(s.id);
 const songScreens = s => [
-  { render(){ h(`<div class="kicker">Song · ${SONG_LEVELS[s.level]}</div><h1>${s.title}</h1><p>Listen first. Learn the notes, then play it in time.</p>
-      <div class="row" style="justify-content:center;margin-top:8px"><button class="btn ghost" id="hear">Hear it</button></div>${footer("Start")}`); wireFooter();
-      $("#hear").onclick = () => playSong(s); this.cleanup = clearLater; }, keys: true },
+  { render(){ h(`<div class="kicker">Song · ${SONG_LEVELS[s.level]}</div><h1>${s.title}</h1><p>Listen first and follow the notes. Then learn them, then play in time.</p>
+      <div class="rollwrap"><canvas id="roll" width="700" height="190"></canvas></div>
+      <div class="row" style="justify-content:center;margin-top:12px"><button class="btn ghost" id="hear">Hear it</button></div>${footer("Start")}`); wireFooter();
+      fitKeys(Math.min(...songSeq(s).map(x => x.n)), Math.max(...songSeq(s).map(x => x.n)));
+      const r = listenRoll($("#roll"), s); $("#hear").onclick = () => { audio(); r.play(); }; this.cleanup = () => { r.stop(); clearLater(); }; }, keys: true, labels: true },
   S.songWait(s),
   S.songTimed(s, { step: "Step 2 of 3 · in time, slower", speed: 0.7, lights: true, pass: 70 }),
   S.songTimed(s, { step: "Step 3 of 3 · full speed", speed: 1, lights: false, pass: 80 }),
