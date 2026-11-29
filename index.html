@@ -477,6 +477,7 @@ body.songpg .kbbar{display:none}
 .chtable button{min-width:40px;padding:5px 4px;border-radius:8px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}
 .chtable button:hover{border-color:var(--coral)}
 .chtable button.on{background:color-mix(in srgb,var(--coral) 15%,var(--card));border-color:var(--coral)}
+.ivgrid .iv.on{border-color:var(--coral)}
 </style>
 </head>
 <body>
@@ -884,7 +885,7 @@ new MutationObserver(ms => { if(LANG === "en") return; for(const m of ms){ if(m.
 document.addEventListener("DOMContentLoaded", applyLang);
 applyLang();
 
-const APP_VERSION = "0.8.11"; // set by build.py from src/VERSION
+const APP_VERSION = "0.8.12"; // set by build.py from src/VERSION
 function h(html){ const hn = document.getElementById("hnav"); if(hn) hn.innerHTML = ""; screenEl.innerHTML = html; return screenEl; }
 // optional link on the right of the logo row (set after h())
 function headerNav(html){ const hn = document.getElementById("hnav"); hn.innerHTML = html; translateTree(hn); return hn; }
@@ -2422,7 +2423,7 @@ function after(ms, fn){ const t = setTimeout(fn, ms); later.push(t); return t; }
 const clearLater = () => { later.forEach(clearTimeout); later.length = 0; };
 // starting a sound stops every other sound: timers, held notes, metronomes, tones
 function stopSounds(){ clearLater(); try { tAllOff(); } catch(e){} metros.forEach(m => m.stop()); [...voices.keys()].forEach(n => noteOffSound(n, true)); keyEls.forEach(e => e.classList.remove("demo")); }
-screenEl.addEventListener("click", e => { if(e.target.closest("[data-li], #hear, #ls")) stopSounds(); }, true);
+screenEl.addEventListener("click", e => { if(e.target.closest("[data-li], #hear, #ls, #refbody :is([data-iv], [data-cr], [data-root], [data-q], [data-scale], [data-ck])")) stopSounds(); }, true);
 // play a list of notes [{n|ns, at (beats), d (beats)}] at bpm, from the audio clock
 function playSeq(items, bpm = 90, vel = 0.7){
   const spb = 60 / bpm;
@@ -4241,7 +4242,10 @@ const REF = [{ keys: true, labels: "all", render(){
     screenEl.querySelectorAll("[data-q]").forEach(b => b.onclick = () => { refQ = b.dataset.q; draw(true); });
     screenEl.querySelectorAll("[data-scale]").forEach(b => b.onclick = () => { refScale = b.dataset.scale; draw(true); });
     screenEl.querySelectorAll("[data-ck]").forEach(b => b.onclick = () => { refKey = +b.dataset.ck; draw(true); });
-    screenEl.querySelectorAll("[data-iv]").forEach(b => b.onclick = () => { const st = +b.dataset.iv; show([60, 60 + st]); playNote(60, 0.6); after(500, () => playNote(60 + st, 0.8)); after(1100, () => chord([60, 60 + st], 1)); });
+    screenEl.querySelectorAll("[data-iv]").forEach(b => b.onclick = () => { const st = +b.dataset.iv, hi = 60 + st, tone = (ns, v, d) => ns.forEach(n => { noteOnSound(n, v); after(d, () => noteOffSound(n)); });
+      screenEl.querySelectorAll("[data-iv]").forEach(x => x.classList.toggle("on", x === b)); show([60, hi]);
+      // 1 ... 2 ... both, with clear gaps and each note let go before the next
+      tone([60], 0.6, 750); after(1100, () => tone([hi], 0.6, 750)); after(2300, () => tone([60, hi], 0.45, 1600)); });
     screenEl.querySelectorAll("[data-tab]").forEach(b => b.classList.toggle("on", b.dataset.tab === refTab));
     document.getElementById("scrno").textContent = `R${tabs.findIndex(t => t[0] === refTab) + 1}`;
   };
