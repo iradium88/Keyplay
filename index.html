@@ -942,7 +942,7 @@ new MutationObserver(ms => { if(LANG === "en") return; for(const m of ms){ if(m.
 document.addEventListener("DOMContentLoaded", applyLang);
 applyLang();
 
-const APP_VERSION = "0.8.29"; // set by build.py from src/VERSION
+const APP_VERSION = "0.8.30"; // set by build.py from src/VERSION
 function h(html){ const hn = document.getElementById("hnav"); if(hn) hn.innerHTML = ""; screenEl.innerHTML = html; return screenEl; }
 // optional link on the right of the logo row (set after h())
 function headerNav(html){ const hn = document.getElementById("hnav"); hn.innerHTML = html; translateTree(hn); return hn; }
@@ -4159,7 +4159,7 @@ S.songTimed = (s, o) => ({ keys: true, render(){
     const early = res.filter(r => r && !r.miss && r.d <= -0.09).length, late = off - early;
     const cnt = [[good, "on time", "g"], [early, "early", "y"], [late, "late", "l"], [miss, "missed", "b"]].filter(c => c[0]).map(c => `<span><i class="dt ${c[2]}"></i>${c[0]} ${c[1]}</span>`).join("");
     $("#scorecard").innerHTML = `<div class="scorebig"><b>${score}</b> / 100 ${isBest ? `<em>New best!</em>` : `<span class="muted">best ${prev}</span>`}<button class="qbtn" id="why" aria-label="How the score works">?</button></div>
-      <div class="songstat">${cnt}</div><div class="scoremath" id="math" hidden>On time 100, early or late 50, missed 0${sp < 1 ? `, × ${Math.round(sp * 100)}% speed` : ""}</div>`;
+      <div class="songstat">${cnt}</div><div class="scoremath" id="math" hidden>Each note gets points: on time = 100, a bit early or late = 50, missed = 0. Your score is the average of all notes${sp < 1 ? `, then × ${Math.round(sp * 100)}% because you played slower than full speed` : ""}.</div>`;
     $("#why").onclick = () => { $("#math").hidden = !$("#math").hidden; };
     if(pct >= pass) stepDone(2);
     else fb("bad", `Aim for ${pass}% of the notes. Try − for slower.`); };
