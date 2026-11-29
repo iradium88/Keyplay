@@ -931,7 +931,7 @@ new MutationObserver(ms => { if(LANG === "en") return; for(const m of ms){ if(m.
 document.addEventListener("DOMContentLoaded", applyLang);
 applyLang();
 
-const APP_VERSION = "0.8.24"; // set by build.py from src/VERSION
+const APP_VERSION = "0.8.25"; // set by build.py from src/VERSION
 function h(html){ const hn = document.getElementById("hnav"); if(hn) hn.innerHTML = ""; screenEl.innerHTML = html; return screenEl; }
 // optional link on the right of the logo row (set after h())
 function headerNav(html){ const hn = document.getElementById("hnav"); hn.innerHTML = html; translateTree(hn); return hn; }
@@ -4390,7 +4390,7 @@ LESSONS["addsong"] = [{ keys: true, labels: true, render(){
       <div class="row" style="justify-content:center;gap:10px"><button class="btn" id="go">${ed ? "Record again" : "Record"}</button>${ed ? "" : `<button class="btn ghost" id="write">Write notes instead</button>`}</div>
       <div class="recind" id="recind" hidden></div>
       <div id="edit" hidden>
-        <div class="edbar top"><button data-a="play" id="eplay">▶ Play from line</button><button data-a="bar">Play this bar</button><span class="sp"></span><button data-a="del" class="dang" title="Delete (Del)">Delete note</button><button data-a="undo" title="Undo (Ctrl+Z)">↶ Undo</button><button data-a="redo" title="Redo (Ctrl+Y)">↷ Redo</button></div>
+        <div class="edbar top"><button data-a="play" id="eplay">▶ Play from line</button><button data-a="bar">Play this bar</button><span class="sp"></span><button data-a="del" class="dang" title="Delete the picked note">Delete note</button><button data-a="undo" title="Undo (Delete or Ctrl+Z)">↶ Undo</button><button data-a="redo" title="Redo (Ctrl+Y)">↷ Redo</button></div>
         <div class="arow lenrow"><span>Note length</span><div class="seg" id="lenseg">${LEN_STEPS.map(v => `<button data-len="${v}">${LEN_NAME[v]}</button>`).join("")}</div></div>
         <div class="prwrap" id="prwrap"><canvas id="pr" height="260"></canvas></div>
         <p class="muted edhelp">Tap an empty spot to move the orange line there. Add notes: double-tap an empty spot, or play keys and each one is added at the orange line with the length picked above. Tap a note to pick it: then a length changes it, a key changes its pitch, drag moves it. Gaps become rests by themselves.</p>
@@ -4422,7 +4422,7 @@ LESSONS["addsong"] = [{ keys: true, labels: true, render(){
   const refresh = () => { stopPlay(); notes.sort((a, b) => a.at - b.at); if(sel >= notes.length) sel = notes.length - 1; range(); draw();
     screenEl.querySelector("[data-a=del]").disabled = sel < 0; const lv = sel >= 0 ? notes[sel].d : curLen; screenEl.querySelectorAll("#lenseg button").forEach(b => b.classList.toggle("on", +b.dataset.len === lv)); screenEl.querySelector('[data-a=undo]').disabled = !undo.length; screenEl.querySelector('[data-a=redo]').disabled = !redo.length;
     setHints(sel >= 0 ? [notes[sel].n] : []); const sq = notes.length ? guessKey(notes) : null; if(!notes.length){ fb("", "Play keys, or double-tap the grid, to add notes."); return; } fb("", `${notes.length} ${notes.length === 1 ? "note" : "notes"}${sq ? " · " + sq.key : ""} · ${bpm} BPM`); };
-  const snap = () => JSON.stringify(notes), push = () => { undo.push(snap()); if(undo.length > 80) undo.shift(); redo = []; };
+  const snap = () => JSON.stringify({ ns: notes, ph }), restore = j => { const o = JSON.parse(j); notes = o.ns; ph = o.ph; }, push = () => { undo.push(snap()); if(undo.length > 80) undo.shift(); redo = []; };
   const pickNote = i => { sel = i; if(i >= 0){ ph = notes[i].at; playNote(notes[i].n, 0.4); } };
   // ---- playback from the play line ----
   function stopPlay(){ if(!play) return; cancelAnimationFrame(play.raf); clearTimeout(play.to); play = null; stopSounds(); $("#eplay").textContent = "▶ Play from line"; draw(); }
@@ -4444,12 +4444,12 @@ LESSONS["addsong"] = [{ keys: true, labels: true, render(){
     if(drag.mode === "move"){ const nat = Math.max(0, drag.at0 + Math.round((p.b - drag.b0) * 4) / 4), nn = Math.max(24, Math.min(96, drag.nn0 + (p.n - drag.n0)));
       if(nat !== x.at || nn !== x.n){ if(nn !== x.n) playNote(nn, 0.25); x.at = nat; x.n = nn; drag.moved = true; ph = nat; draw(); } }
     else { const nd = Math.max(0.25, Math.min(4, drag.d0 + Math.round((p.b - drag.b0) * 4) / 4)); if(nd !== x.d){ x.d = nd; drag.moved = true; draw(); } } };
-  cv.onpointerup = e => { if(!drag) return; { const r = cv.getBoundingClientRect(); if(drag.mode === "move" && (e.clientY < r.top - 10 || e.clientY > r.bottom + 10)){ notes = JSON.parse(drag.before); undo.push(drag.before); redo = []; notes.splice(drag.i, 1); sel = -1; drag = null; return refresh(); } } if(drag.moved){ undo.push(drag.before); redo = []; const x = notes[drag.i]; notes = notes.filter(o => o === x || o.at !== x.at); notes.sort((a, b) => a.at - b.at); sel = notes.indexOf(x); } drag = null; refresh(); };
+  cv.onpointerup = e => { if(!drag) return; { const r = cv.getBoundingClientRect(); if(drag.mode === "move" && (e.clientY < r.top - 10 || e.clientY > r.bottom + 10)){ restore(drag.before); undo.push(drag.before); redo = []; notes.splice(drag.i, 1); sel = -1; drag = null; return refresh(); } } if(drag.moved){ undo.push(drag.before); redo = []; const x = notes[drag.i]; notes = notes.filter(o => o === x || o.at !== x.at); notes.sort((a, b) => a.at - b.at); sel = notes.indexOf(x); } drag = null; refresh(); };
   // ---- buttons ----
   const lenStep = (d, k) => { const i = LEN_STEPS.findIndex(v => v >= d); return LEN_STEPS[Math.max(0, Math.min(LEN_STEPS.length - 1, (i < 0 ? LEN_STEPS.length - 1 : i) + k))]; };
   const act = a => { const x = notes[sel];
-    if(a === "undo"){ if(!undo.length) return; redo.push(snap()); notes = JSON.parse(undo.pop()); sel = -1; return refresh(); }
-    if(a === "redo"){ if(!redo.length) return; undo.push(snap()); notes = JSON.parse(redo.pop()); sel = -1; return refresh(); }
+    if(a === "undo"){ if(!undo.length) return; redo.push(snap()); restore(undo.pop()); sel = -1; return refresh(); }
+    if(a === "redo"){ if(!redo.length) return; undo.push(snap()); restore(redo.pop()); sel = -1; return refresh(); }
     if(a === "play") return play ? stopPlay() : startPlay(ph, 1e9);
     if(a === "bar"){ const bs = Math.floor((ph - pickup) / beats) * beats + pickup, b0 = Math.max(0, bs); return startPlay(b0, bs + beats); }
     if(!x) return; push();
@@ -4465,7 +4465,8 @@ LESSONS["addsong"] = [{ keys: true, labels: true, render(){
   $("#write")?.addEventListener("click", () => { if(on) return; stopPlay(); notes = []; pickup = 0; showEdit(); });
   const keys = e => { if(!notes || $("#edit").hidden || e.target.closest?.("input")) return;
     const k = e.key, ctl = e.ctrlKey || e.metaKey, map = ctl && (k === "z" || k === "Z") ? (e.shiftKey ? "redo" : "undo") : ctl && (k === "y" || k === "Y") ? "redo"
-      : sel >= 0 ? { Delete: "del", Backspace: "del", ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" }[k] : null;
+      : k === "Delete" || k === "Backspace" ? "undo" // Delete / Backspace = undo the last change
+      : sel >= 0 ? { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" }[k] : null;
     if(map){ e.preventDefault(); e.stopImmediatePropagation(); act(map); } };
   window.addEventListener("keydown", keys, true);
   const setBpm = v => { if(on) return; v = Math.round(+v); if(!(v >= 40)) v = 40; bpm = Math.min(220, v); $("#bpmin").value = bpm;
