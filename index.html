@@ -356,12 +356,12 @@ figure.hand figcaption{font-size:13px;font-weight:600;color:var(--ink2);margin-t
 .cdin.on{opacity:1}
 /* PC shortcut hints (desktop only) */
 @media (hover:hover) and (pointer:fine){
-  body.v-lesson :is(#next,#back,#go,#hear,#restart,#slower,#faster,#clk,#lit){position:relative}
-  body.v-lesson :is(#next,#back,#go,#hear,#restart,#slower,#faster,#clk,#lit)::after{position:absolute;top:-9px;right:-4px;font-size:11px;font-weight:700;color:var(--ink2);background:var(--card);border:1.5px solid var(--line);border-radius:5px;padding:0 4px;line-height:15px;opacity:0;transition:opacity .12s;pointer-events:none;text-decoration:none}
-  body.v-lesson :is(#next,#back,#go,#hear,#restart,#slower,#faster,#clk,#lit):hover::after{opacity:1}
+  body.v-lesson :is(#next,#back,#go,#hear,#restart,#pause,#slower,#faster,#clk,#lit){position:relative}
+  body.v-lesson :is(#next,#back,#go,#hear,#restart,#pause,#slower,#faster,#clk,#lit)::after{position:absolute;top:-9px;right:-4px;font-size:11px;font-weight:700;color:var(--ink2);background:var(--card);border:1.5px solid var(--line);border-radius:5px;padding:0 4px;line-height:15px;opacity:0;transition:opacity .12s;pointer-events:none;text-decoration:none}
+  body.v-lesson :is(#next,#back,#go,#hear,#restart,#pause,#slower,#faster,#clk,#lit):hover::after{opacity:1}
   body.v-lesson #slower::after{content:"−"} body.v-lesson #faster::after{content:"="}
   body.v-lesson #next::after{content:"Enter"} body.v-lesson #back::after{content:"←"} body.v-lesson #go::after{content:"Space"}
-  body.v-lesson #hear::after{content:"L"} body.v-lesson #restart::after{content:"R"}
+  body.v-lesson #hear::after{content:"L"} body.v-lesson #restart::after{content:"R"} body.v-lesson #pause::after{content:"Space"}
 }
 @media (max-height:960px){body.v-lesson .kb{height:180px}.rollwrap canvas{max-height:150px;object-fit:contain}body.v-lesson .footer{padding:10px 0 12px}}
 .speedrow{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:10px;font-size:15px}
@@ -400,6 +400,22 @@ figure.hand figcaption{font-size:13px;font-weight:600;color:var(--ink2);margin-t
 .dailycard .dtop{align-items:flex-start}
 .dailycard .streak{text-align:right}.dailycard .streak b{font-size:20px;color:var(--ink);display:block;line-height:inherit}
 .contcard .btn{width:100%}
+/* song play: show only what the current state needs */
+.sgt .sg-ready,.sgt .sg-run,.sgt .sg-done{display:none}
+.sgt[data-st=ready] .sg-ready,.sgt[data-st=run] .sg-run,.sgt[data-st=done] .sg-done{display:revert}
+.sgt[data-st=ready] .row.sg-ready,.sgt[data-st=done] .row.sg-done,.sgt[data-st=run] .row.sg-run{display:flex}
+.sgt[data-st=done] .sg-ready.sg-done{display:revert}
+.sgt[data-st=done] #hear{display:none}
+body.songrun .footer{visibility:hidden}
+.sgt .steppills{transform:scale(.85);margin-bottom:0}
+.setwrap{text-align:center;margin-top:12px}
+.setchip{border:1.5px solid var(--line);background:var(--card);color:var(--ink2);border-radius:99px;padding:6px 14px;font-size:14px;font-weight:600;cursor:pointer}
+.setchip i{font-style:normal;margin-left:4px;color:var(--muted)}
+.setpanel{margin-top:6px}
+.bestl{text-align:center;color:var(--muted);font-size:14px;margin-top:10px}
+.qbtn{width:22px;height:22px;border-radius:50%;border:1.5px solid var(--line);background:var(--card);color:var(--muted);font-weight:700;font-size:13px;margin-left:8px;cursor:pointer;vertical-align:middle;padding:0}
+.scorecard .songstat{margin:6px 0 0;font-weight:600}
+.scorecard .songstat .dt.g{background:var(--good)}.scorecard .songstat .dt.y{background:var(--early)}.scorecard .songstat .dt.l{background:var(--late)}.scorecard .songstat .dt.b{background:var(--bad)}
 </style>
 </head>
 <body>
@@ -695,7 +711,7 @@ const SHORTCUTS = {
   Enter: () => clickIf(document.getElementById("next")), ArrowRight: () => clickIf(document.getElementById("next")),
   ArrowLeft: () => clickIf(document.getElementById("back")), Backspace: () => clickIf(document.getElementById("back")),
   Escape: () => { exitLesson(); return true; },
-  Space: () => clickIf(visBtn("#go, #pp, #tap, #rec, #str") || visBtn("#hear, #ls, [data-li]:not(.heard)")),
+  Space: () => clickIf(visBtn("#go, #pause, #pp, #tap, #rec, #str") || visBtn("#hear, #ls, [data-li]:not(.heard)")),
   KeyR: () => clickIf(visBtn("#restart, #again") || ([...screenEl.querySelectorAll("#go")].find(b => /again|restart/i.test(b.textContent)))),
   KeyL: () => clickIf(visBtn("#hear, #ls")),
   Minus: () => clickIf(document.getElementById("slower")), Equal: () => clickIf(document.getElementById("faster")), NumpadSubtract: () => clickIf(document.getElementById("slower")), NumpadAdd: () => clickIf(document.getElementById("faster")),
@@ -805,7 +821,7 @@ new MutationObserver(ms => { if(LANG === "en") return; for(const m of ms){ if(m.
 document.addEventListener("DOMContentLoaded", applyLang);
 applyLang();
 
-const APP_VERSION = "0.6.3"; // set by build.py from src/VERSION
+const APP_VERSION = "0.6.4"; // set by build.py from src/VERSION
 function h(html){ const hn = document.getElementById("hnav"); if(hn) hn.innerHTML = ""; screenEl.innerHTML = html; return screenEl; }
 // optional link on the right of the logo row (set after h())
 function headerNav(html){ const hn = document.getElementById("hnav"); hn.innerHTML = html; translateTree(hn); return hn; }
@@ -3903,23 +3919,30 @@ S.songTimed = (s, o) => ({ keys: true, render(){
   const sq = songSeq(s), N = sq.length, bb = s.beats || 4, SPEEDS = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.25];
   const pref = load().songSpeed?.[s.id + (lights ? ":l" : ":f")]; let speed = pref || (lights ? 0.7 : 1), bpm, spb;
   const setSpeed = v => { speed = v; bpm = Math.round(s.bpm * speed); spb = 60 / bpm; const p = load(); p.songSpeed = p.songSpeed || {}; p.songSpeed[s.id + (lights ? ":l" : ":f")] = v; save(p);
-    const el = $("#spd"); if(el){ el.textContent = `${Math.round(speed * 100)}%`; $("#slower").disabled = speed <= SPEEDS[0]; $("#faster").disabled = speed >= SPEEDS[SPEEDS.length - 1]; } };
+    chip?.(); const el = $("#spd"); if(el){ el.textContent = `${Math.round(speed * 100)}%`; $("#slower").disabled = speed <= SPEEDS[0]; $("#faster").disabled = speed >= SPEEDS[SPEEDS.length - 1]; } };
   bpm = Math.round(s.bpm * speed); spb = 60 / bpm;
   const lo = Math.min(...sq.map(x => x.n)), hi = Math.max(...sq.map(x => x.n)), endBeat = Math.max(...sq.map(x => x.at + x.d));
   let run = null, m = null, raf = 0, res = [], demo = null;
-  h(`${songSteps()}<h1>${s.title}</h1><p>Play each note as it reaches the line.</p>
-    <div class="songstat"><span><i class="dt g"></i><span id="sp">0 on time</span></span><span><i class="dt y"></i><span id="sy">0 early</span></span><span><i class="dt l"></i><span id="sz">0 late</span></span><span><i class="dt b"></i><span id="se">0 missed</span></span></div>
+  const tip = !load().songTipSeen;
+  h(`<div class="sgt" id="sgt" data-st="ready">${songSteps()}<h1>${s.title}</h1>${tip ? `<p class="sg-ready">Play each note as it reaches the line.</p>` : ""}
     <div class="rollwrap"><canvas id="roll" width="700" height="190"></canvas></div>
-    <div class="speedrow"><span class="muted">Speed</span><button class="spbtn" id="slower" aria-label="Slower">−</button><b id="spd">${Math.round(speed * 100)}%</b><button class="spbtn" id="faster" aria-label="Faster">+</button></div><div class="speedrow"><button class="clickbtn" id="clk" aria-pressed="true">Click on</button><button class="clickbtn" id="lit" aria-pressed="true">Lights on</button></div>
-    <div class="row" style="justify-content:center;gap:10px;margin-top:10px"><button class="btn ghost" id="hear">Hear it</button><button class="btn" id="go">Start</button></div>
-    <div class="scorecard" id="scorecard"></div><div class="feedback" id="fb"></div>${footer("Continue")}`); wireFooter(); wireSteps();
+    <div class="sg-done scorecard" id="scorecard"></div><div class="feedback sg-done" id="fb"></div>
+    <div class="row sg-ready sg-done" style="justify-content:center;gap:10px;margin-top:12px"><button class="btn ghost sg-ready" id="hear">Hear it</button><button class="btn" id="go">Start</button></div>
+    <div class="row sg-run" style="justify-content:center;gap:10px;margin-top:12px"><button class="btn ghost" id="restart">Restart</button><button class="btn" id="pause">Pause</button></div>
+    <div class="sg-ready sg-done setwrap"><button class="setchip" id="setc" aria-expanded="false"></button>
+      <div class="setpanel" id="setp" hidden><div class="speedrow"><span class="muted">Speed</span><button class="spbtn" id="slower" aria-label="Slower">−</button><b id="spd">${Math.round(speed * 100)}%</b><button class="spbtn" id="faster" aria-label="Faster">+</button></div>
+      <div class="speedrow"><button class="clickbtn" id="clk" aria-pressed="true">Metronome on</button><button class="clickbtn" id="lit" aria-pressed="true">Highlight keys on</button></div></div></div>
+    <div class="sg-ready bestl" id="bestl"></div></div>${footer("Continue")}`); wireFooter(); wireSteps();
+  const setSt = st => { $("#sgt").dataset.st = st; document.body.classList.toggle("songrun", st === "run"); };
+  const chip = () => { const c = $("#setc"); if(c) c.innerHTML = `${Math.round(speed * 100)}% · Metronome ${clickOn() ? "on" : "off"} · Highlight keys ${lights ? "on" : "off"} <i>▾</i>`; };
+  $("#setc").onclick = () => { const pn = $("#setp"), open = pn.hidden; pn.hidden = !open; $("#setc").setAttribute("aria-expanded", open); };
   fitKeys(lo, hi);
   const cv = $("#roll"), g = cv.getContext("2d"), css = getComputedStyle(document.body), W = cv.width, H = cv.height;
   const PX = W / 5, LINE = W * 0.22, pad = 16, rowH = Math.min(34, (H - 2 * pad) / Math.max(1, hi - lo + 1) * 1.6);
   const Y = n => hi === lo ? H / 2 : pad + (hi - n) / (hi - lo) * (H - 2 * pad - rowH) ;
   const col = r => !r ? null : r.miss ? themeColor("bad") : Math.abs(r.d) < 0.09 ? themeColor("good") : themeColor(r.d < 0 ? "early" : "late");
   const draw = () => {
-    const beatNow = run ? (ctx.currentTime - run.start) / spb : demo !== null ? (ctx.currentTime - demo) / spb : -1;
+    const beatNow = run ? (run.paused ? run.pb : (ctx.currentTime - run.start) / spb) : demo !== null ? (ctx.currentTime - demo) / spb : -1;
     g.clearRect(0, 0, W, H);
     // bar lines
     g.strokeStyle = css.getPropertyValue("--line"); g.lineWidth = 1;
@@ -3929,7 +3952,8 @@ S.songTimed = (s, o) => ({ keys: true, render(){
       g.fillStyle = c; g.globalAlpha = r ? 1 : 0.9; g.beginPath(); g.roundRect(x0, y, w, rowH, 7); g.fill(); g.globalAlpha = 1;
       g.fillStyle = "#fff"; g.font = "bold 20px system-ui"; g.textBaseline = "middle"; if(w > 18) g.fillText(nm(x.n, songFlat(s)), x0 + 6, y + rowH / 2 + 1); });
     g.strokeStyle = css.getPropertyValue("--ink"); g.lineWidth = 3; g.beginPath(); g.moveTo(LINE, 0); g.lineTo(LINE, H); g.stroke();
-    if(run){ // mark notes the line already passed as missed
+    if(run && run.paused){ /* frozen */ }
+    else if(run){ // mark notes the line already passed as missed
       const win = Math.max(0.3, spb * 0.45); sq.forEach((x, i) => { if(!res[i] && ctx.currentTime - (run.start + x.at * spb) > win){ res[i] = { miss: true }; stat(); } });
       if(lights){ const ni = nextIdx(); setHints(ni < N ? [sq[ni].n] : []); }
       if(beatNow > endBeat + 1) return finish();
@@ -3937,40 +3961,49 @@ S.songTimed = (s, o) => ({ keys: true, render(){
     else if(demo !== null){ if(beatNow > endBeat + 0.5){ demo = null; draw(); } else raf = requestAnimationFrame(draw); }
   };
   const nextIdx = () => { for(let i = 0; i < N; i++) if(!res[i]) return i; return N; };
-  const stat = () => { const ok = res.filter(r => r && !r.miss).length, ms = res.filter(r => r && r.miss).length;
-    $("#sy").textContent = `${res.filter(r => r && !r.miss && r.d <= -0.09).length} early`; $("#sz").textContent = `${res.filter(r => r && !r.miss && r.d >= 0.09).length} late`;
-    $("#sp").textContent = `${res.filter(r => r && !r.miss && Math.abs(r.d) < 0.09).length} on time`; $("#se").textContent = `${ms} missed`; };
-  const finish = () => { cancelAnimationFrame(raf); m?.stop(); run = null; setHints([]); draw();
+  const stat = () => {};
+  const finish = () => { cancelAnimationFrame(raf); m?.stop(); run = null; setHints([]); draw(); setSt("done");
     const good = res.filter(r => r && !r.miss && Math.abs(r.d) < 0.09).length, hit = res.filter(r => r && !r.miss).length, pct = Math.round(hit / N * 100);
     $("#go").textContent = "Try again";
     const off = hit - good, miss = N - hit, pts = Math.round((good * 100 + off * 50) / N), sp = Math.min(1, speed), score = Math.round(pts * sp), key = lights ? "l" : "f", pass = lights ? 70 : 80;
     const p = load(); p.songs = p.songs || {}; const b = p.songs[s.id] || { done: true, best: 99 }; b.timed = Math.max(b.timed || 0, pct);
     b.score = b.score || {}; const prev = b.score[key], isBest = prev === undefined || score > prev; if(isBest) b.score[key] = score; p.songs[s.id] = b; save(p); showBest();
-    $("#scorecard").innerHTML = `<div class="scorebig"><b>${score}</b> / 100 ${isBest ? `<em>New best!</em>` : `<span class="muted">best ${prev}</span>`}</div>
-      <div class="scoremath">On time 100, early or late 50, missed 0${sp < 1 ? `, × ${Math.round(sp * 100)}% speed` : ""}</div>`;
+    const early = res.filter(r => r && !r.miss && r.d <= -0.09).length, late = off - early;
+    const cnt = [[good, "on time", "g"], [early, "early", "y"], [late, "late", "l"], [miss, "missed", "b"]].filter(c => c[0]).map(c => `<span><i class="dt ${c[2]}"></i>${c[0]} ${c[1]}</span>`).join("");
+    $("#scorecard").innerHTML = `<div class="scorebig"><b>${score}</b> / 100 ${isBest ? `<em>New best!</em>` : `<span class="muted">best ${prev}</span>`}<button class="qbtn" id="why" aria-label="How the score works">?</button></div>
+      <div class="songstat">${cnt}</div><div class="scoremath" id="math" hidden>On time 100, early or late 50, missed 0${sp < 1 ? `, × ${Math.round(sp * 100)}% speed` : ""}</div>`;
+    $("#why").onclick = () => { $("#math").hidden = !$("#math").hidden; };
     if(pct >= pass) enableNext();
     else fb("bad", `Aim for ${pass}% of the notes. Try − for slower.`); };
-  const showBest = () => { const sc = load().songs?.[s.id]?.score?.[lights ? "l" : "f"]; $("#scorecard").innerHTML = sc === undefined ? "" : `<div class="scoremath">Best score ${lights ? "with lights" : "no lights"}: <b>${sc}</b> / 100</div>`; };
+  const showBest = () => { const sc = load().songs?.[s.id]?.score?.[lights ? "l" : "f"]; $("#bestl").innerHTML = sc === undefined ? "" : `Best ${sc} / 100`; };
   showBest();
   draw();
   const step = d => { if(run) return; const i = SPEEDS.findIndex(v => Math.abs(v - speed) < 0.01); setSpeed(SPEEDS[Math.max(0, Math.min(SPEEDS.length - 1, (i < 0 ? 5 : i) + d))]); };
   const clickOn = () => load().songClick !== false;
-  const showClk = () => { const on = clickOn(), b = $("#clk"); b.textContent = on ? "Click on" : "Click off"; b.setAttribute("aria-pressed", on); b.classList.toggle("off", !on); };
+  const showClk = () => { const on = clickOn(), b = $("#clk"); b.textContent = on ? "Metronome on" : "Metronome off"; b.setAttribute("aria-pressed", on); b.classList.toggle("off", !on); chip(); };
   $("#clk").onclick = () => { const p = load(); p.songClick = !clickOn(); save(p); showClk(); }; showClk();
-  const showLit = () => { const b = $("#lit"); b.textContent = lights ? "Lights on" : "Lights off"; b.setAttribute("aria-pressed", lights); b.classList.toggle("off", !lights); };
+  const showLit = () => { const b = $("#lit"); b.textContent = lights ? "Highlight keys on" : "Highlight keys off"; b.setAttribute("aria-pressed", lights); b.classList.toggle("off", !lights); chip(); };
   $("#lit").onclick = () => { if(run) return; lights = !lights; const p = load(); p.songLights = lights; save(p); document.body.classList.toggle("labels", lights); if(!lights) setHints([]);
     setSpeed(load().songSpeed?.[s.id + (lights ? ":l" : ":f")] || (lights ? 0.7 : 1)); showLit(); showBest(); draw(); }; showLit();
   $("#slower").onclick = () => step(-1); $("#faster").onclick = () => step(1); setSpeed(speed);
   $("#hear").onclick = () => { if(run) return; clearLater(); cancelAnimationFrame(raf); demo = ctx.currentTime + 0.05; after(50, () => playSeq(sq.map(x => ({ n: x.n, at: x.at, d: x.d })), bpm)); draw(); };
-  $("#go").onclick = () => { cancelAnimationFrame(raf); m?.stop(); clearLater(); demo = null; res = []; stat(); fb("", ""); showBest();
+  $("#go").onclick = () => { cancelAnimationFrame(raf); m?.stop(); clearLater(); demo = null; res = []; fb("", ""); setSt("run"); $("#setp").hidden = true; if(tip){ const p = load(); p.songTipSeen = true; save(p); }
     m = metro(bpm, { beats: bb, total: 4 + Math.ceil(endBeat) + 1, silent: b => b >= 4 && !clickOn() }); run = { start: m.t0 + 4 * spb };
-    countBadge(run.start, 4, spb, screenEl.querySelector(".rollwrap")); $("#go").textContent = "Restart"; draw(); };
-  this.onNote = n => { if(!run) return; const t = ctx.currentTime;
+    countBadge(run.start, 4, spb, screenEl.querySelector(".rollwrap")); $("#go").textContent = "Try again"; $("#pause").textContent = "Pause"; draw(); };
+  $("#restart").onclick = () => $("#go").click();
+  $("#pause").onclick = () => { if(!run) return;
+    if(!run.paused){ const bp = (ctx.currentTime - run.start) / spb; if(bp < 0) return $("#restart").click();
+      cancelAnimationFrame(raf); m?.stop(); clearLater(); run.paused = true; run.pb = bp; screenEl.querySelector(".cdin")?.remove(); $("#pause").textContent = "Resume"; draw(); return; }
+    // resume from the start of the current bar, after a count-in
+    const rb = Math.max(0, Math.floor(run.pb / bb) * bb); run.paused = false; $("#pause").textContent = "Pause";
+    m = metro(bpm, { beats: bb, total: 4 + Math.ceil(endBeat - rb) + 1, silent: b => b >= 4 && !clickOn() }); run.start = m.t0 + 4 * spb - rb * spb;
+    countBadge(m.t0 + 4 * spb, 4, spb, screenEl.querySelector(".rollwrap")); draw(); };
+  this.onNote = n => { if(!run || run.paused) return; const t = ctx.currentTime;
     let best = -1, bd = 9; sq.forEach((x, i) => { if(res[i] || x.n !== n) return; const d = t - (run.start + x.at * spb); if(Math.abs(d) < Math.abs(bd)){ bd = d; best = i; } });
     if(best >= 0 && Math.abs(bd) < Math.max(0.3, spb * 0.45)){ res[best] = { d: bd }; flash(n, Math.abs(bd) < 0.09 ? "ok" : "no"); }
     else flash(n, "no");
     stat(); };
-  this.cleanup = () => { cancelAnimationFrame(raf); m?.stop(); clearLater(); setHints([]); };
+  this.cleanup = () => { cancelAnimationFrame(raf); m?.stop(); clearLater(); setHints([]); document.body.classList.remove("songrun"); };
   this.auto = () => { $("#go").click(); sq.forEach(x => after((run.start + x.at * spb - ctx.currentTime) * 1000, () => { press(x.n); release(x.n); })); };
 } });
 // step pills on every song page: jump straight to any step (skip listening or note-by-note)
@@ -3987,14 +4020,14 @@ const songScreens = s => [
   S.songWait(s),
   S.songTimed(s, {}),
   { noKb: true, render(){ const b = songBest(s.id); const i = SONGS.indexOf(s), nx = SONGS[i + 1];
-      h(`<div class="kicker">Song complete</div><h1>You played ${s.title}</h1>${b ? `<div class="card stat"><div><b>${b.score?.f ?? "–"}</b>best score, no lights</div><div><b>${b.score?.l ?? "–"}</b>best score, with lights</div><div><b>${b.best === 99 ? "–" : b.best}</b>fewest note mistakes</div></div>` : ""}
+      h(`<div class="kicker">Song complete</div><h1>You played ${s.title}</h1>${b ? `<div class="card stat"><div><b>${b.score?.f ?? "–"}</b>best, no highlights</div><div><b>${b.score?.l ?? "–"}</b>best, keys highlighted</div><div><b>${b.best === 99 ? "–" : b.best}</b>fewest note mistakes</div></div>` : ""}
       <div class="row" style="justify-content:center;margin-top:8px"><button class="btn ghost" id="list">All songs</button></div>
       <div class="footer"><button class="btn ghost" id="again">Again</button><button class="btn coral" id="next">${nx ? "Next song" : "All songs"}</button></div>`);
       $("#list").onclick = showSongs; $("#again").onclick = () => go(1); $("#next").onclick = () => nx ? startLesson("song:" + nx.id) : showSongs(); } },
 ];
 SONGS.forEach(s => { LESSONS["song:" + s.id] = songScreens(s); });
 
-const songScoreTag = b => { const f = b?.score?.f, l = b?.score?.l; return f !== undefined ? `<span class="sbest" title="Best score, no lights"><b>${f}</b>best</span>` : l !== undefined ? `<span class="sbest lt" title="Best score, with lights"><b>${l}</b>lights</span>` : ""; };
+const songScoreTag = b => { const f = b?.score?.f, l = b?.score?.l; return f !== undefined ? `<span class="sbest" title="Best score, no highlights"><b>${f}</b>best</span>` : l !== undefined ? `<span class="sbest lt" title="Best score, keys highlighted"><b>${l}</b>with help</span>` : ""; };
 function showSongs(){
   view("songs"); const p = load();
   const groups = [1, 2, 3].map(l => `<div class="stages"><h2>${SONG_LEVELS[l]}</h2>${SONGS.filter(s => s.level === l).map(s => { const b = p.songs?.[s.id];
