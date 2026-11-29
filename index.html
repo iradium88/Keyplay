@@ -514,6 +514,7 @@ body.refpg #screen h1{margin-top:0}
 @keyframes recblink{50%{opacity:.35}}
 body.v-lesson #go.recording{background:var(--bad);border-color:var(--bad)}
 body.v-lesson #go.recording::before{-webkit-mask:none;mask:none;width:12px;height:12px;border-radius:2px;background:currentColor}
+#edit #roll{cursor:pointer}
 </style>
 </head>
 <body>
@@ -921,7 +922,7 @@ new MutationObserver(ms => { if(LANG === "en") return; for(const m of ms){ if(m.
 document.addEventListener("DOMContentLoaded", applyLang);
 applyLang();
 
-const APP_VERSION = "0.8.19"; // set by build.py from src/VERSION
+const APP_VERSION = "0.8.20"; // set by build.py from src/VERSION
 function h(html){ const hn = document.getElementById("hnav"); if(hn) hn.innerHTML = ""; screenEl.innerHTML = html; return screenEl; }
 // optional link on the right of the logo row (set after h())
 function headerNav(html){ const hn = document.getElementById("hnav"); hn.innerHTML = html; translateTree(hn); return hn; }
@@ -4373,7 +4374,7 @@ LESSONS["addsong"] = [{ keys: true, labels: true, render(){
       <div class="recind" id="recind" hidden></div>
       <div id="edit" hidden>
         <div class="rollwrap"><canvas id="roll" width="700" height="170"></canvas></div>
-        <p class="muted" style="margin:8px 0 6px;text-align:center">Tap a note to fix it. While a note is picked, play a key to change it.</p>
+        <p class="muted" style="margin:8px 0 6px;text-align:center">Tap a note (here or on the roll) to pick it. Then play any key to change it, or use the buttons.</p>
         <div class="edtoks" id="toks"></div>
         <div class="edbar" id="edbar"><button data-a="down" title="Half step lower">− ½ step</button><button data-a="up" title="Half step higher">+ ½ step</button><button data-a="short">Shorter</button><button data-a="long">Longer</button><button data-a="rest">Rest ⇄ note</button><button data-a="add">Add after</button><button data-a="del" class="dang">Delete</button></div>
         <div class="row" style="justify-content:center;gap:10px;margin-top:12px"><button class="btn ghost" id="hear">Hear it</button><button class="btn coral" id="save">${ed ? "Save changes" : "Save song"}</button></div>
@@ -4390,6 +4391,9 @@ LESSONS["addsong"] = [{ keys: true, labels: true, render(){
     $("#edbar").classList.toggle("off", sel < 0);
     setHints(sel >= 0 && items[sel].n !== null ? [items[sel].n] : []);
     r?.stop(); const s = song(); r = listenRoll($("#roll"), s);
+    $("#roll").onclick = e => { const cv = $("#roll"), bx = cv.getBoundingClientRect(), x = (e.clientX - bx.left) * cv.width / bx.width, W = cv.width, beat = (x - W * 0.22) / (W / 5) - 0.5;
+      let t = 0, hit = -1; items.forEach((it, i) => { if(it.n !== null && beat >= t - 0.1 && beat < t + it.d) hit = i; t += it.d; });
+      if(hit >= 0){ sel = hit; playNote(items[sel].n, 0.5); redraw(); } };
     fb("", `${items.filter(x => x.n !== null).length} notes · ${s.key || ""} · ${bpm} BPM`); };
   const lenStep = (d, k) => { const i = LEN_STEPS.findIndex(v => v >= d); return LEN_STEPS[Math.max(0, Math.min(LEN_STEPS.length - 1, (i < 0 ? LEN_STEPS.length - 1 : i) + k))]; };
   screenEl.querySelectorAll("#edbar button").forEach(b => b.onclick = () => { if(sel < 0) return; const x = items[sel], a = b.dataset.a;
