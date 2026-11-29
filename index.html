@@ -506,6 +506,14 @@ body.refpg #screen h1{margin-top:0}
 .edbar button.dang{color:var(--bad)}
 .edbar.off button{opacity:.4;pointer-events:none}
 .myedit{position:absolute;right:52px;top:50%;transform:translateY(-50%);border:1.5px solid var(--line);background:var(--card);color:var(--ink2);font:inherit;font-size:13px;font-weight:700;cursor:pointer;padding:3px 10px;border-radius:99px}
+.recind{display:flex;align-items:center;justify-content:center;gap:10px;font-weight:800;font-size:18px;padding:8px;border-radius:12px}
+.recind.wait{color:var(--ink2)}
+.recind .cnt{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--soft);color:var(--ink);font-size:18px}
+.recind.live{color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,var(--card));animation:recblink 1s steps(1) infinite}
+.recind .dot{width:16px;height:16px;border-radius:50%;background:var(--bad);box-shadow:0 0 0 4px color-mix(in srgb,var(--bad) 25%,transparent)}
+@keyframes recblink{50%{opacity:.35}}
+body.v-lesson #go.recording{background:var(--bad);border-color:var(--bad)}
+body.v-lesson #go.recording::before{-webkit-mask:none;mask:none;width:12px;height:12px;border-radius:2px;background:currentColor}
 </style>
 </head>
 <body>
@@ -913,7 +921,7 @@ new MutationObserver(ms => { if(LANG === "en") return; for(const m of ms){ if(m.
 document.addEventListener("DOMContentLoaded", applyLang);
 applyLang();
 
-const APP_VERSION = "0.8.18"; // set by build.py from src/VERSION
+const APP_VERSION = "0.8.19"; // set by build.py from src/VERSION
 function h(html){ const hn = document.getElementById("hnav"); if(hn) hn.innerHTML = ""; screenEl.innerHTML = html; return screenEl; }
 // optional link on the right of the logo row (set after h())
 function headerNav(html){ const hn = document.getElementById("hnav"); hn.innerHTML = html; translateTree(hn); return hn; }
@@ -4362,6 +4370,7 @@ LESSONS["addsong"] = [{ keys: true, labels: true, render(){
       <div class="arow"><span>Tempo</span><div class="seg" id="tempo">${[60, 80, 100, 120].map(b => `<button data-b="${b}" class="${b === bpm ? "on" : ""}">${b}</button>`).join("")}</div></div>
       <p class="muted" style="margin:0" id="rechelp">${ed ? "Record again to replace all notes, or fix single notes below." : "4 clicks, then play along with the click. Press Stop when you're done."}</p>
       <div class="row" style="justify-content:center;gap:10px"><button class="btn" id="go">${ed ? "Record again" : "Record"}</button></div>
+      <div class="recind" id="recind" hidden></div>
       <div id="edit" hidden>
         <div class="rollwrap"><canvas id="roll" width="700" height="170"></canvas></div>
         <p class="muted" style="margin:8px 0 6px;text-align:center">Tap a note to fix it. While a note is picked, play a key to change it.</p>
@@ -4393,13 +4402,14 @@ LESSONS["addsong"] = [{ keys: true, labels: true, render(){
     if(a === "del"){ items.splice(sel, 1); sel = Math.min(sel, items.length - 1); if(!items.length){ items = null; $("#edit").hidden = true; return; } }
     if((a === "up" || a === "down" || a === "add") && items[sel].n !== null) playNote(items[sel].n, 0.5);
     redraw(); });
-  const stop = () => { on = false; m?.stop(); const now = ctx.currentTime; open.forEach(x => { x.d = now - t0 - x.t; }); open.clear(); $("#go").textContent = "Record again";
+  const stop = () => { on = false; m?.stop(); $("#recind").hidden = true; $("#recind").className = "recind"; $("#go").classList.remove("recording"); const now = ctx.currentTime; open.forEach(x => { x.d = now - t0 - x.t; }); open.clear(); $("#go").textContent = "Record again";
     if(rec.length < 4){ fb("bad", "Play at least 4 notes. Try again."); return; }
     const made = toSong(rec, bpm); if(!made){ fb("bad", "Nothing recorded. Try again."); return; }
     items = songItems(made.notes); pickup = made.pickup; sel = -1; redraw(); };
   $("#go").onclick = () => { if(on){ stop(); return; }
-    rec = []; open.clear(); on = true; t0 = 0; sel = -1; r?.stop(); $("#edit").hidden = true; $("#go").textContent = "Stop"; fb("", "Get ready: 4 clicks…");
-    m = metro(bpm, { beats: 4, onBeat: (b, at) => { if(b === 4){ t0 = at - 4 * spb(); fb("", "Play now. Press Stop when you're done."); } } }); };
+    rec = []; open.clear(); on = true; t0 = 0; sel = -1; r?.stop(); $("#edit").hidden = true; $("#go").textContent = "Stop"; $("#go").classList.add("recording"); fb("", "");
+    const ri = $("#recind"); ri.hidden = false; ri.className = "recind wait"; ri.innerHTML = `<span class="cnt">4</span>Get ready`;
+    m = metro(bpm, { beats: 4, onBeat: (b, at) => { if(!on) return; if(b < 4) ri.innerHTML = `<span class="cnt">${4 - b}</span>Get ready`; if(b === 4){ t0 = at - 4 * spb(); ri.className = "recind live"; ri.innerHTML = `<span class="dot"></span>Recording`; fb("", "Play now. Press Stop when you're done."); } } }); };
   let playing = 0; const hearLabel = on => { $("#hear").textContent = on ? "Stop" : "Hear it"; $("#hear").classList.toggle("stopping", on); };
   const stopPlay = () => { if(!playing) return; clearTimeout(playing); playing = 0; r?.stop(); stopSounds(); redraw(); hearLabel(false); };
   $("#hear").addEventListener("click", e => { if(playing){ e.stopImmediatePropagation(); stopPlay(); return; }
