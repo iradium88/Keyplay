@@ -366,6 +366,13 @@ figure.hand figcaption{font-size:13px;font-weight:600;color:var(--ink2);margin-t
 .spbtn{width:40px;height:40px;border-radius:50%;border:2px solid var(--line);background:var(--card);font-size:22px;font-weight:800;color:var(--ink);cursor:pointer;line-height:1}
 .spbtn:disabled{opacity:.35;cursor:default}
 @media (hover:hover) and (pointer:fine){#spd::after{content:" (− / +)";font-size:11px;font-weight:600;color:var(--muted)}}
+.speedrow{flex-wrap:wrap}
+.clickbtn{border:2px solid var(--coral);background:var(--coral-soft);color:var(--ink);border-radius:99px;padding:6px 12px;font-weight:700;font-size:14px;cursor:pointer}
+.clickbtn.off{border-color:var(--line);background:var(--card);color:var(--muted);text-decoration:line-through}
+@media (hover:hover) and (pointer:fine){#clk::after{content:"M";font-size:11px;margin-left:6px;border:1.5px solid currentColor;border-radius:5px;padding:0 4px;opacity:.55}}
+.steppills{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:0 0 10px}
+.pill{border:1.5px solid var(--line);background:var(--card);color:var(--ink2);border-radius:99px;padding:5px 11px;font-size:13px;font-weight:700;cursor:pointer}
+.pill.on{background:var(--ink);border-color:var(--ink);color:var(--paper)}
 </style>
 </head>
 <body>
@@ -665,6 +672,7 @@ const SHORTCUTS = {
   KeyR: () => clickIf(visBtn("#restart, #again") || ([...screenEl.querySelectorAll("#go")].find(b => /again|restart/i.test(b.textContent)))),
   KeyL: () => clickIf(visBtn("#hear, #ls")),
   Minus: () => clickIf(document.getElementById("slower")), Equal: () => clickIf(document.getElementById("faster")), NumpadSubtract: () => clickIf(document.getElementById("slower")), NumpadAdd: () => clickIf(document.getElementById("faster")),
+  KeyM: () => clickIf(document.getElementById("clk")),
   KeyZ: () => clickIf(document.getElementById("octDown")), KeyX: () => clickIf(document.getElementById("octUp")),
 };
 for(let d = 1; d <= 7; d++) SHORTCUTS["Digit" + d] = () => { const ch = [...screenEl.querySelectorAll(".choices .choice, .choice[data-q]")].filter(b => b.offsetParent); return clickIf(ch[d - 1]); };
@@ -769,7 +777,7 @@ new MutationObserver(ms => { if(LANG === "en") return; for(const m of ms){ if(m.
 document.addEventListener("DOMContentLoaded", applyLang);
 applyLang();
 
-const APP_VERSION = "0.5.5"; // set by build.py from src/VERSION
+const APP_VERSION = "0.5.6"; // set by build.py from src/VERSION
 function h(html){ const hn = document.getElementById("hnav"); if(hn) hn.innerHTML = ""; screenEl.innerHTML = html; return screenEl; }
 // optional link on the right of the logo row (set after h())
 function headerNav(html){ const hn = document.getElementById("hnav"); hn.innerHTML = html; translateTree(hn); return hn; }
@@ -2271,7 +2279,7 @@ function metro(bpm, o = {}){
   const iv = setInterval(() => {
     while(next < c.currentTime + 0.2){
       if(o.total && beat >= o.total){ clearInterval(iv); break; }
-      if(!o.silent) tick(beat % beats === 0, next);
+      if(!(typeof o.silent === "function" ? o.silent(beat) : o.silent)) tick(beat % beats === 0, next);
       const b = beat, at = next; o.onSched?.(b, at);
       timers.push(setTimeout(() => o.onBeat?.(b, at), Math.max(0, (at - c.currentTime) * 1000)));
       beat++; next += spb;
@@ -3799,7 +3807,7 @@ S.song = (s, mode) => ({ keys: true, labels: mode === "lit", render(){
     <div class="sheet" id="sheet">${sq.map((x, i) => `<span class="snote" data-i="${i}" style="min-width:${Math.round(24 + 16 * Math.min(4, x.d))}px">${nm(x.n, songFlat(s))}</span>`).join("")}</div>
     <div class="lastplay" id="lp">${mode === "lit" ? "Play the lit key. The song waits for you." : "Play the coral note. It lights up after 2 misses."}</div>
     <div class="row" style="justify-content:center;gap:10px;margin-top:10px"><button class="btn ghost" id="hear">Hear it</button><button class="btn ghost" id="restart">Start over</button></div>
-    <div class="feedback" id="fb"></div>${footer("Continue", false)}`); wireFooter();
+    <div class="feedback" id="fb"></div>${footer("Continue")}`); wireFooter(); wireSteps();
   fitKeys(Math.min(...ns), Math.max(...ns));
   const cells = [...screenEl.querySelectorAll(".snote")];
   const show = () => {
@@ -3825,12 +3833,12 @@ S.song = (s, mode) => ({ keys: true, labels: mode === "lit", render(){
 S.songWait = s => ({ keys: true, labels: true, render(){
   const sq = songSeq(s), N = sq.length, lo = Math.min(...sq.map(x => x.n)), hi = Math.max(...sq.map(x => x.n));
   let k = 0, errs = 0, pos = sq[0].at, raf = 0, demo = null; const errAt = new Set(), spb = 60 / s.bpm, endB = Math.max(...sq.map(x => x.at + x.d));
-  h(`<div class="kicker">Step 1 of 3 · learn the notes</div><h1>${s.title}</h1><p>Play the note on the line. It waits for you. Longer bar, longer note.</p>
+  h(`${songSteps()}<div class="kicker">Step 1 of 3 · learn the notes</div><h1>${s.title}</h1><p>Play the note on the line. It waits for you. Longer bar, longer note.</p>
     <div class="songstat"><span id="sp">0 played</span><span id="sl">${N} left</span><span id="se">0 mistakes</span></div>
     <div class="rollwrap"><canvas id="roll" width="700" height="190"></canvas></div>
     <div class="lastplay" id="lp"></div>
     <div class="row" style="justify-content:center;gap:10px;margin-top:10px"><button class="btn ghost" id="hear">Hear it</button><button class="btn ghost" id="restart">Start over</button></div>
-    <div class="feedback" id="fb"></div>${footer("Continue", false)}`); wireFooter();
+    <div class="feedback" id="fb"></div>${footer("Continue")}`); wireFooter(); wireSteps();
   fitKeys(lo, hi);
   const cv = $("#roll"), g = cv.getContext("2d"), W = cv.width, H = cv.height;
   const PX = W / 5, LINE = W * 0.22, pad = 16, rowH = Math.min(34, (H - 2 * pad) / Math.max(1, hi - lo + 1) * 1.6);
@@ -3869,13 +3877,13 @@ S.songTimed = (s, o) => ({ keys: true, labels: !!o.lights, render(){
   bpm = Math.round(s.bpm * speed); spb = 60 / bpm;
   const lo = Math.min(...sq.map(x => x.n)), hi = Math.max(...sq.map(x => x.n)), endBeat = Math.max(...sq.map(x => x.at + x.d));
   let run = null, m = null, raf = 0, res = [], demo = null;
-  h(`<div class="kicker">${o.step}</div><h1>${s.title}</h1><p>Play each note as it reaches the line. Longer bar, hold longer.</p>
+  h(`${songSteps()}<div class="kicker">${o.step}</div><h1>${s.title}</h1><p>Play each note as it reaches the line. Longer bar, hold longer.</p>
     <div class="songstat"><span id="sp">0 on time</span><span id="sy">0 early</span><span id="sz">0 late</span><span id="se">0 missed</span></div>
     <div class="rollwrap"><canvas id="roll" width="700" height="190"></canvas></div>
     <div class="evleg"><span><i class="dt g"></i>On time</span><span><i class="dt y"></i>Early</span><span><i class="dt l"></i>Late</span><span><i class="dt b"></i>Missed</span></div>
-    <div class="speedrow"><span class="muted">Speed</span><button class="spbtn" id="slower" aria-label="Slower">−</button><b id="spd">${Math.round(speed * 100)}%</b><button class="spbtn" id="faster" aria-label="Faster">+</button><span class="muted" id="bpm">${bpm} BPM</span></div>
+    <div class="speedrow"><span class="muted">Speed</span><button class="spbtn" id="slower" aria-label="Slower">−</button><b id="spd">${Math.round(speed * 100)}%</b><button class="spbtn" id="faster" aria-label="Faster">+</button><span class="muted" id="bpm">${bpm} BPM</span><button class="clickbtn" id="clk" aria-pressed="true">Click on</button></div>
     <div class="row" style="justify-content:center;gap:10px;margin-top:10px"><button class="btn ghost" id="hear">Hear it</button><button class="btn" id="go">Start</button></div>
-    <div class="feedback" id="fb"></div>${footer("Continue", false)}`); wireFooter();
+    <div class="feedback" id="fb"></div>${footer("Continue")}`); wireFooter(); wireSteps();
   fitKeys(lo, hi);
   const cv = $("#roll"), g = cv.getContext("2d"), css = getComputedStyle(document.body), W = cv.width, H = cv.height;
   const PX = W / 5, LINE = W * 0.22, pad = 16, rowH = Math.min(34, (H - 2 * pad) / Math.max(1, hi - lo + 1) * 1.6);
@@ -3911,10 +3919,13 @@ S.songTimed = (s, o) => ({ keys: true, labels: !!o.lights, render(){
     else fb("bad", `${pct}% of notes played. Aim for ${o.pass || 80}%. Try again, or tap − to slow down.`); };
   draw();
   const step = d => { if(run) return; const i = SPEEDS.findIndex(v => Math.abs(v - speed) < 0.01); setSpeed(SPEEDS[Math.max(0, Math.min(SPEEDS.length - 1, (i < 0 ? 5 : i) + d))]); };
+  const clickOn = () => load().songClick !== false;
+  const showClk = () => { const on = clickOn(), b = $("#clk"); b.textContent = on ? "Click on" : "Click off"; b.setAttribute("aria-pressed", on); b.classList.toggle("off", !on); };
+  $("#clk").onclick = () => { const p = load(); p.songClick = !clickOn(); save(p); showClk(); }; showClk();
   $("#slower").onclick = () => step(-1); $("#faster").onclick = () => step(1); setSpeed(speed);
   $("#hear").onclick = () => { if(run) return; clearLater(); cancelAnimationFrame(raf); demo = ctx.currentTime + 0.05; after(50, () => playSeq(sq.map(x => ({ n: x.n, at: x.at, d: x.d })), bpm)); draw(); };
   $("#go").onclick = () => { cancelAnimationFrame(raf); m?.stop(); clearLater(); demo = null; res = []; stat(); fb("", "");
-    m = metro(bpm, { beats: bb, total: 4 + Math.ceil(endBeat) + 1 }); run = { start: m.t0 + 4 * spb };
+    m = metro(bpm, { beats: bb, total: 4 + Math.ceil(endBeat) + 1, silent: b => b >= 4 && !clickOn() }); run = { start: m.t0 + 4 * spb };
     countBadge(run.start, 4, spb, screenEl.querySelector(".rollwrap")); $("#go").textContent = "Restart"; draw(); };
   this.onNote = n => { if(!run) return; const t = ctx.currentTime;
     let best = -1, bd = 9; sq.forEach((x, i) => { if(res[i] || x.n !== n) return; const d = t - (run.start + x.at * spb); if(Math.abs(d) < Math.abs(bd)){ bd = d; best = i; } });
@@ -3924,11 +3935,15 @@ S.songTimed = (s, o) => ({ keys: true, labels: !!o.lights, render(){
   this.cleanup = () => { cancelAnimationFrame(raf); m?.stop(); clearLater(); setHints([]); };
   this.auto = () => { $("#go").click(); sq.forEach(x => after((run.start + x.at * spb - ctx.currentTime) * 1000, () => { press(x.n); release(x.n); })); };
 } });
+// step pills on every song page: jump straight to any step (skip listening or note-by-note)
+const SONG_STEPS = ["Listen", "Learn", "In time", "No lights"];
+const songSteps = () => `<div class="steppills">${SONG_STEPS.map((t, i) => `<button class="pill ${i === idx ? "on" : ""}" data-step="${i}">${i + 1}. ${t}</button>`).join("")}</div>`;
+function wireSteps(){ screenEl.querySelectorAll("[data-step]").forEach(b => b.onclick = () => go(+b.dataset.step)); }
 const songFlat = s => !["elise", "greens", "minuet"].includes(s.id);
 const songScreens = s => [
-  { render(){ h(`<div class="kicker">Song · ${SONG_LEVELS[s.level]}</div><h1>${s.title}</h1><p>Listen first and follow the notes. Then learn them, then play in time.</p>
+  { render(){ h(`${songSteps()}<div class="kicker">Song · ${SONG_LEVELS[s.level]}</div><h1>${s.title}</h1><p>Listen first and follow the notes. Then learn them, then play in time.</p>
       <div class="rollwrap"><canvas id="roll" width="700" height="190"></canvas></div>
-      <div class="row" style="justify-content:center;margin-top:12px"><button class="btn ghost" id="hear">Hear it</button></div>${footer("Start")}`); wireFooter();
+      <div class="row" style="justify-content:center;margin-top:12px"><button class="btn ghost" id="hear">Hear it</button></div>${footer("Start")}`); wireFooter(); wireSteps();
       fitKeys(Math.min(...songSeq(s).map(x => x.n)), Math.max(...songSeq(s).map(x => x.n)));
       const r = listenRoll($("#roll"), s); $("#hear").onclick = () => { audio(); r.play(); }; this.cleanup = () => { r.stop(); clearLater(); }; }, keys: true, labels: true },
   S.songWait(s),
