@@ -913,7 +913,7 @@ new MutationObserver(ms => { if(LANG === "en") return; for(const m of ms){ if(m.
 document.addEventListener("DOMContentLoaded", applyLang);
 applyLang();
 
-const APP_VERSION = "0.8.17"; // set by build.py from src/VERSION
+const APP_VERSION = "0.8.18"; // set by build.py from src/VERSION
 function h(html){ const hn = document.getElementById("hnav"); if(hn) hn.innerHTML = ""; screenEl.innerHTML = html; return screenEl; }
 // optional link on the right of the logo row (set after h())
 function headerNav(html){ const hn = document.getElementById("hnav"); hn.innerHTML = html; translateTree(hn); return hn; }
@@ -4374,7 +4374,7 @@ LESSONS["addsong"] = [{ keys: true, labels: true, render(){
   fitKeys(48, 72);
   screenEl.querySelectorAll("#tempo button").forEach(b => b.onclick = () => { if(on) return; bpm = +b.dataset.b; screenEl.querySelectorAll("#tempo button").forEach(x => x.classList.toggle("on", x === b)); if(items) redraw(); });
   const song = () => { const notes = itemsToNotes(items), sq = parseSong(notes); return { id: "preview", title: "preview", bpm, beats: 4, notes, pickup, ...(sq.length ? guessKey(sq) : {}) }; };
-  const redraw = () => {
+  const redraw = () => { if(typeof playing !== "undefined" && playing){ clearTimeout(playing); playing = 0; r?.stop(); stopSounds(); hearLabel(false); }
     $("#edit").hidden = false;
     $("#toks").innerHTML = items.map((x, i) => `<button class="et${x.n === null ? " rest" : ""}${i === sel ? " on" : ""}" data-i="${i}"><b data-notr>${x.n === null ? "rest" : nm(x.n)}</b><small>${LEN_NAME[x.d] || x.d}</small></button>`).join("");
     screenEl.querySelectorAll("#toks .et").forEach(b => b.onclick = () => { const i = +b.dataset.i; sel = sel === i ? -1 : i; if(sel >= 0 && items[sel].n !== null) playNote(items[sel].n, 0.5); redraw(); });
@@ -4400,7 +4400,11 @@ LESSONS["addsong"] = [{ keys: true, labels: true, render(){
   $("#go").onclick = () => { if(on){ stop(); return; }
     rec = []; open.clear(); on = true; t0 = 0; sel = -1; r?.stop(); $("#edit").hidden = true; $("#go").textContent = "Stop"; fb("", "Get ready: 4 clicks…");
     m = metro(bpm, { beats: 4, onBeat: (b, at) => { if(b === 4){ t0 = at - 4 * spb(); fb("", "Play now. Press Stop when you're done."); } } }); };
-  $("#hear").onclick = () => { audio(); sel = -1; redraw(); r.play(); };
+  let playing = 0; const hearLabel = on => { $("#hear").textContent = on ? "Stop" : "Hear it"; $("#hear").classList.toggle("stopping", on); };
+  const stopPlay = () => { if(!playing) return; clearTimeout(playing); playing = 0; r?.stop(); stopSounds(); redraw(); hearLabel(false); };
+  $("#hear").addEventListener("click", e => { if(playing){ e.stopImmediatePropagation(); stopPlay(); return; }
+    audio(); sel = -1; redraw(); r.play(); hearLabel(true);
+    const end = Math.max(...parseSong(itemsToNotes(items)).map(x => x.at + x.d)) * spb() * 1000 + 400; playing = setTimeout(() => { playing = 0; hearLabel(false); }, end); });
   $("#save").onclick = () => { if(!items?.length) return; const p = load(); p.mySongs = p.mySongs || []; const sg = song();
     const s = { id: ed ? ed.id : "my" + Date.now().toString(36), title: ($("#sname").value.trim() || `My song ${p.mySongs.length + 1}`).slice(0, 40), bpm, beats: 4, notes: sg.notes, pickup, key: sg.key, flat: sg.flat };
     const i = p.mySongs.findIndex(x => x.id === s.id); if(i >= 0) p.mySongs[i] = s; else p.mySongs.push(s); save(p); const added = addMySong(s); startLesson("song:" + added.id); };
@@ -4409,7 +4413,7 @@ LESSONS["addsong"] = [{ keys: true, labels: true, render(){
     if(!t0) return; const x = { n, v, t: ctx.currentTime - t0, d: spb() }; rec.push(x); open.set(n, x); };
   const off = n => { const x = open.get(n); if(x && on){ x.d = ctx.currentTime - t0 - x.t; open.delete(n); } }; releaseHooks.add(off);
   if(items) redraw();
-  this.cleanup = () => { m?.stop(); r?.stop(); clearLater(); setHints([]); releaseHooks.delete(off); };
+  this.cleanup = () => { clearTimeout(playing); m?.stop(); r?.stop(); clearLater(); setHints([]); releaseHooks.delete(off); };
 } }];
 function deleteMySong(id){ const p = load(); p.mySongs = (p.mySongs || []).filter(s => s.id !== id); if(p.songs) delete p.songs[id]; save(p);
   const i = SONGS.findIndex(s => s.id === id); if(i >= 0) SONGS.splice(i, 1); delete LESSONS["song:" + id]; }
