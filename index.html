@@ -862,7 +862,7 @@ new MutationObserver(ms => { if(LANG === "en") return; for(const m of ms){ if(m.
 document.addEventListener("DOMContentLoaded", applyLang);
 applyLang();
 
-const APP_VERSION = "0.8.4"; // set by build.py from src/VERSION
+const APP_VERSION = "0.8.5"; // set by build.py from src/VERSION
 function h(html){ const hn = document.getElementById("hnav"); if(hn) hn.innerHTML = ""; screenEl.innerHTML = html; return screenEl; }
 // optional link on the right of the logo row (set after h())
 function headerNav(html){ const hn = document.getElementById("hnav"); hn.innerHTML = html; translateTree(hn); return hn; }
@@ -2983,15 +2983,15 @@ const UPDN = [0, 1, 2, 3, 4, 3, 2, 1, 0];
 const GPOS = [55, 57, 59, 60, 62], FPOS = [53, 55, 57, 58, 60];
 NEWL["2.6"] = [
   S.intro(2, "Five-finger position", "One finger on each of five keys."),
-  S.info("C position", "Right thumb on C. Fingers on C D E F G.", { keys: true, labels: true, hints: CPOS }),
-  S.follow("Up and down", "The numbers are your fingers.", { seq: UPDN.map(i => CPOS[i]), fingers: UPDN.map(i => i + 1), labels: true }),
-  S.follow("Left hand too", "Little finger on C. Thumb on G.", { seq: UPDN.map(i => LPOS[i]), fingers: UPDN.map(i => 5 - i), labels: true }),
-  S.info("Move to G", "Same shape. Thumb on G.", { keys: true, labels: true, hints: GPOS, fit: [48, 72] }),
-  S.follow("G position", "Right hand, up and down.", { seq: UPDN.map(i => GPOS[i]), fingers: UPDN.map(i => i + 1), labels: true }),
-  S.info("Move to F", "Thumb on F. Finger 4 plays a black key.", { keys: true, labels: true, hints: FPOS }),
-  S.follow("F position", "Right hand, up and down.", { seq: UPDN.map(i => FPOS[i]), fingers: UPDN.map(i => i + 1), labels: true }),
+  S.info("Right hand: C position", "Right thumb on C. Fingers on C D E F G.", { keys: true, labels: true, hints: CPOS }),
+  S.follow("Right hand: up and down", "The numbers are your fingers.", { seq: UPDN.map(i => CPOS[i]), fingers: UPDN.map(i => i + 1), labels: true }),
+  S.follow("Left hand: up and down", "Left little finger on C. Left thumb on G.", { seq: UPDN.map(i => LPOS[i]), fingers: UPDN.map(i => 5 - i), labels: true }),
+  S.info("Right hand: move to G", "Same shape. Right thumb on G.", { keys: true, labels: true, hints: GPOS, fit: [48, 72] }),
+  S.follow("Right hand: G position", "Up and down.", { seq: UPDN.map(i => GPOS[i]), fingers: UPDN.map(i => i + 1), labels: true }),
+  S.info("Right hand: move to F", "Right thumb on F. Finger 4 plays a black key.", { keys: true, labels: true, hints: FPOS }),
+  S.follow("Right hand: F position", "Up and down.", { seq: UPDN.map(i => FPOS[i]), fingers: UPDN.map(i => i + 1), labels: true }),
   { keys: true, render(){ const pat = [0, 2, 1, 3, 2, 4, 3, 1, 0]; const s = pat.map(i => CPOS[i]);
-    S.follow("Read the fingers", "No lights this time.", { kicker: "Practice", seq: s, fingers: pat.map(i => i + 1), lights: false }).render.call(this); } },
+    S.follow("Right hand: read the fingers", "C position. No lights this time.", { kicker: "Practice", seq: s, fingers: pat.map(i => i + 1), lights: false }).render.call(this); } },
   S.summary("2.6", "You can hold a position", ["Five fingers, five keys", "C, G and F positions", "Same shape, new place"], "2.7"),
 ];
 
@@ -3226,8 +3226,8 @@ NEWL["4.4"] = [
   S.info("Name the key", "Last sharp, then one half step up. F♯ → G major.", { staff: { key: "D", notes: [] } }),
   S.quiz("D major has which sharps?", ["F♯ and C♯", "F♯ only", "C♯ and G♯"], 0, "Yes. The first two in the order.", "Order of sharps: F C G D A E B. D major has two.", { line: "Order of sharps: F♯ C♯ G♯ D♯ A♯ E♯ B♯." }),
   S.quiz("Which key is this?", ["D major", "A major", "E major"], 1, "Right. Last sharp G♯, half step up is A.", "Find the last sharp, go up a half step.", { staff: { key: "A", notes: [] } }),
-  scaleFollow("D", "D major", "Two sharps: F♯ and C♯."),
-  scaleFollow("A", "A major", "Three sharps: F♯, C♯, G♯."),
+  scaleFollow("D", "D major, right hand", "Two sharps: F♯ and C♯."),
+  scaleFollow("A", "A major, right hand", "Three sharps: F♯, C♯, G♯."),
   S.summary("4.4", "You can read sharp keys", ["Order: F C G D A E B", "Last sharp + half step = the key", "G 1, D 2, A 3, E 4"], "4.5"),
 ];
 
@@ -3238,8 +3238,8 @@ NEWL["4.5"] = [
   S.info("F major", "Just one flat: B♭. Remember this one.", { staff: scaleStaff("F") }),
   S.quiz("Which key is this?", ["E♭ major", "A♭ major", "B♭ major"], 0, "Yes. Second-last flat is E♭.", "Look at the second-last flat.", { staff: { key: "Eb", notes: [] } }),
   S.quiz("How many flats in B♭ major?", ["1", "2", "3"], 1, "Right. B♭ and E♭."),
-  scaleFollow("Bb", "B♭ major", "Starts on finger 4."),
-  scaleFollow("Eb", "E♭ major", "Starts on finger 3."),
+  scaleFollow("Bb", "B♭ major, right hand", "Starts on finger 4."),
+  scaleFollow("Eb", "E♭ major, right hand", "Starts on finger 3."),
   S.summary("4.5", "You can read flat keys", ["Order: B E A D G C F", "Second-last flat = the key", "F has one flat, B♭ two, E♭ three"], "4.6"),
 ];
 
@@ -3268,7 +3268,7 @@ NEWL["4.7"] = [
   S.intro(4, "All 12 major scales", "Same pattern, every key."),
   S.info("Shape groups", "C G D A E all use fingers 1-2-3, 1-2-3-4-5.", { html: `<div class="toks">${["C", "G", "D", "A", "E"].map(x => `<span class="tok">${x}</span>`).join("")}</div>` }),
   S.info("Black-key starts", "B♭, E♭, A♭, D♭: thumb only on white keys.", { html: `<div class="toks">${["B♭", "E♭", "A♭", "D♭"].map(x => `<span class="tok">${x}</span>`).join("")}</div>` }),
-  scaleFollow("E", "E major", "Four sharps."),
+  scaleFollow("E", "E major, right hand", "Four sharps."),
   scaleFollow("Ab", "A♭ major", "Four flats.", { fingers: null, names: true }),
   S.find({ title: "Any key, up", line: "Play the scale from the lit key. Names are on.", labels: "all", rounds: 6, make: rr => { const k = ALLK[rr % ALLK.length]; const r = KEYROOT[k]; const sc = scaleNotes(r, MAJOR);
     return { prompt: `${KEYLABEL[k]} major`, lit: [r], seq: sc, show: sc, good: `${KEYLABEL[k]} major!` }; } }),
@@ -3554,7 +3554,7 @@ const hanonCells = k => range(0, k - 1).flatMap(i => HANON.map(n => WHITES[WHITE
 NEWL["7.1"] = [
   S.intro(7, "Finger independence", "Every finger strong and even."),
   S.info("A climbing pattern", "One shape, moved up a step each time.", { play: () => playSeq(melody(hanonCells(3), 0.5), 120) }),
-  S.follow("Five fingers, mixed", "Keep all five fingers over their keys.", { seq: [60, 64, 62, 65, 64, 67, 65, 62, 60], fingers: [1, 3, 2, 4, 3, 5, 4, 2, 1] }),
+  S.follow("Right hand: five fingers, mixed", "C position. Keep all five fingers over their keys.", { seq: [60, 64, 62, 65, 64, 67, 65, 62, 60], fingers: [1, 3, 2, 4, 3, 5, 4, 2, 1] }),
   S.follow("The climbing shape", "Same fingers each time: 1 3 4 5 5 4 3 2.", { seq: hanonCells(3), names: true, labels: true }),
   S.even({ title: "Even fingers", line: "Two keys per click: one on it, one halfway.", seq: HANON.concat([60]), bpm: 70, sub: 2 }),
   S.even({ title: "Up one step", line: "Same shape from D.", seq: hanonCells(2).slice(8).concat([62]), bpm: 70, sub: 2 }),
