@@ -931,7 +931,7 @@ new MutationObserver(ms => { if(LANG === "en") return; for(const m of ms){ if(m.
 document.addEventListener("DOMContentLoaded", applyLang);
 applyLang();
 
-const APP_VERSION = "0.8.23"; // set by build.py from src/VERSION
+const APP_VERSION = "0.8.24"; // set by build.py from src/VERSION
 function h(html){ const hn = document.getElementById("hnav"); if(hn) hn.innerHTML = ""; screenEl.innerHTML = html; return screenEl; }
 // optional link on the right of the logo row (set after h())
 function headerNav(html){ const hn = document.getElementById("hnav"); hn.innerHTML = html; translateTree(hn); return hn; }
@@ -4328,10 +4328,10 @@ showHome = function(){
 };
 
 // ---------- My songs: play a melody once, it becomes a song (saved only in this browser) ----------
-const MY_DUR = [[4, "w"], [3, "h."], [2, "h"], [1.5, "q."], [1, "q"], [0.5, "e"]];
+const MY_DUR = [[4, "w"], [3, "h."], [2, "h"], [1.5, "q."], [1, "q"], [0.75, "e."], [0.5, "e"], [0.25, "s"]];
 const NOTE_LETTERS = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 // split a length (in beats, multiple of 0.5) into notation tokens
-const durTokens = d => { const out = []; while(d >= 0.5){ const [v, t] = MY_DUR.find(([v]) => v <= d + 1e-6); out.push(t); d -= v; } return out; };
+const durTokens = d => { const out = []; while(d >= 0.25 - 1e-6){ const [v, t] = MY_DUR.find(([v]) => v <= d + 1e-6); out.push(t); d -= v; } return out; };
 // guess the key: the major/minor scale that covers the most note time, tie -> last note as tonic
 function guessKey(sq){
   const w = new Array(12).fill(0); sq.forEach(x => w[pc(x.n)] += x.d); const last = pc(sq[sq.length - 1].n); let best = null;
@@ -4343,14 +4343,14 @@ function guessKey(sq){
 }
 // recorded presses -> song: quantize to 8th notes, one note at a time, rests between
 function toSong(rec, bpm, beats = 4){
-  const spb = 60 / bpm, q = x => Math.round(x * 2) / 2;
-  let ev = rec.map(x => ({ n: x.n, at: q(x.t / spb), d: Math.max(0.5, q(x.d / spb)) })).filter(x => x.at >= -0.5);
+  const spb = 60 / bpm, q = x => Math.round(x * 4) / 4; // 16th-note grid
+  let ev = rec.map(x => ({ n: x.n, at: q(x.t / spb), d: Math.max(0.25, q(x.d / spb)) })).filter(x => x.at >= -0.25);
   ev.sort((a, b) => a.at - b.at || b.n - a.n); ev = ev.filter((x, i) => i === 0 || x.at !== ev[i - 1].at);
   if(!ev.length) return null;
   const first = Math.max(0, ev[0].at), inBar = first % beats, pickup = inBar ? beats - inBar : 0;
   ev.forEach(x => x.at -= first);
   // length = how long the key was held (to the nearest 8th); a gap of an 8th or less counts as smooth (legato); letting go earlier leaves a rest
-  ev.forEach((x, i) => { const nx = ev[i + 1]; x.d = Math.min(4, x.d); if(nx){ const gap = nx.at - x.at; x.d = gap - x.d <= 0.5 ? gap : Math.min(x.d, gap); } });
+  ev.forEach((x, i) => { const nx = ev[i + 1]; x.d = Math.min(4, x.d); if(nx){ const gap = nx.at - x.at; x.d = gap - x.d <= 0.25 ? gap : Math.min(x.d, gap); } });
   const toks = []; let t = 0;
   ev.forEach(x => { if(x.at > t) durTokens(x.at - t).forEach(d => toks.push("r" + d));
     const ds = durTokens(x.d), name = NOTE_LETTERS[pc(x.n)] + (Math.floor(x.n / 12) - 1);
@@ -4363,7 +4363,7 @@ mySongs().forEach(addMySong);
 
 // editable list form of a song: [{ n (null = rest), d (beats) }]
 const LEN_SYM = { 0.5: "♪", 1: "♩", 1.5: "♩.", 2: "𝅗𝅥", 3: "𝅗𝅥.", 4: "𝅝" };
-const LEN_STEPS = [0.5, 1, 1.5, 2, 3, 4], LEN_NAME = { 0.5: "1/8", 1: "1/4", 1.5: "3/8", 2: "1/2", 3: "3/4", 4: "whole" };
+const LEN_STEPS = [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4], LEN_NAME = { 0.25: "1/16", 0.75: "3/16", 0.5: "1/8", 1: "1/4", 1.5: "3/8", 2: "1/2", 3: "3/4", 4: "whole" };
 function songItems(notes){ const out = [];
   for(const t of notes.trim().split(/\s+/)){ const m = /^([A-Gr])([#b]?)(\d?)([whqes])(\.?)$/.exec(t); if(!m) continue;
     const d = SONG_LEN[m[4]] * (m[5] ? 1.5 : 1), n = m[1] === "r" ? null : 12 * (+m[3] + 1) + SONG_PCN[m[1]] + (m[2] === "#" ? 1 : m[2] === "b" ? -1 : 0);
@@ -4434,16 +4434,16 @@ LESSONS["addsong"] = [{ keys: true, labels: true, render(){
   let drag = null;
   const at = e => { const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) * cv.width / r.width, y = (e.clientY - r.top) * cv.height / r.height; return { b: (x - 10) / PXB, y, n: hi - Math.floor((y - RUL) / rowH), x }; };
   cv.onpointerdown = e => { if(on) return; const p = at(e); cv.setPointerCapture(e.pointerId);
-    if(p.y < RUL){ stopPlay(); ph = Math.max(0, Math.round(p.b * 2) / 2); sel = -1; refresh(); return; }
+    if(p.y < RUL){ stopPlay(); ph = Math.max(0, Math.round(p.b * 4) / 4); sel = -1; refresh(); return; }
     const i = notes.findIndex(x => p.n === x.n && p.b >= x.at && p.b < x.at + x.d);
     if(i >= 0){ const x = notes[i], edge = X(x.at + x.d) - p.x < 10; drag = { i, mode: edge ? "len" : "move", b0: p.b, n0: p.n, at0: x.at, d0: x.d, nn0: x.n, before: snap(), moved: false }; pickNote(i); refresh(); }
-    else { stopPlay(); ph = Math.max(0, Math.floor(p.b * 2) / 2); sel = -1; refresh(); } }; // single tap on empty space: move the play line only
+    else { stopPlay(); ph = Math.max(0, Math.floor(p.b * 4) / 4); sel = -1; refresh(); } }; // single tap on empty space: move the play line only
   cv.ondblclick = e => { if(on) return; const p = at(e); if(p.y < RUL || notes.some(x => p.n === x.n && p.b >= x.at && p.b < x.at + x.d)) return;
-    push(); const b = Math.max(0, Math.floor(p.b * 2) / 2), n = Math.max(24, Math.min(96, p.n)); notes = notes.filter(o => o.at !== b); notes.push({ n, at: b, d: curLen }); notes.sort((a, c) => a.at - c.at); pickNote(notes.findIndex(x => x.at === b && x.n === n)); refresh(); };
+    push(); const b = Math.max(0, Math.floor(p.b * 4) / 4), n = Math.max(24, Math.min(96, p.n)); notes = notes.filter(o => o.at !== b); notes.push({ n, at: b, d: curLen }); notes.sort((a, c) => a.at - c.at); pickNote(notes.findIndex(x => x.at === b && x.n === n)); refresh(); };
   cv.onpointermove = e => { if(!drag) return; const p = at(e), x = notes[drag.i];
-    if(drag.mode === "move"){ const nat = Math.max(0, drag.at0 + Math.round((p.b - drag.b0) * 2) / 2), nn = Math.max(24, Math.min(96, drag.nn0 + (p.n - drag.n0)));
+    if(drag.mode === "move"){ const nat = Math.max(0, drag.at0 + Math.round((p.b - drag.b0) * 4) / 4), nn = Math.max(24, Math.min(96, drag.nn0 + (p.n - drag.n0)));
       if(nat !== x.at || nn !== x.n){ if(nn !== x.n) playNote(nn, 0.25); x.at = nat; x.n = nn; drag.moved = true; ph = nat; draw(); } }
-    else { const nd = Math.max(0.5, Math.min(4, drag.d0 + Math.round((p.b - drag.b0) * 2) / 2)); if(nd !== x.d){ x.d = nd; drag.moved = true; draw(); } } };
+    else { const nd = Math.max(0.25, Math.min(4, drag.d0 + Math.round((p.b - drag.b0) * 4) / 4)); if(nd !== x.d){ x.d = nd; drag.moved = true; draw(); } } };
   cv.onpointerup = e => { if(!drag) return; { const r = cv.getBoundingClientRect(); if(drag.mode === "move" && (e.clientY < r.top - 10 || e.clientY > r.bottom + 10)){ notes = JSON.parse(drag.before); undo.push(drag.before); redo = []; notes.splice(drag.i, 1); sel = -1; drag = null; return refresh(); } } if(drag.moved){ undo.push(drag.before); redo = []; const x = notes[drag.i]; notes = notes.filter(o => o === x || o.at !== x.at); notes.sort((a, b) => a.at - b.at); sel = notes.indexOf(x); } drag = null; refresh(); };
   // ---- buttons ----
   const lenStep = (d, k) => { const i = LEN_STEPS.findIndex(v => v >= d); return LEN_STEPS[Math.max(0, Math.min(LEN_STEPS.length - 1, (i < 0 ? LEN_STEPS.length - 1 : i) + k))]; };
@@ -4455,7 +4455,7 @@ LESSONS["addsong"] = [{ keys: true, labels: true, render(){
     if(!x) return; push();
     if(a === "up") x.n = Math.min(96, x.n + 1); if(a === "down") x.n = Math.max(24, x.n - 1);
     if(a === "short") x.d = lenStep(x.d, -1); if(a === "long") x.d = lenStep(x.d, 1);
-    if(a === "left") x.at = Math.max(0, x.at - 0.5); if(a === "right") x.at += 0.5;
+    if(a === "left") x.at = Math.max(0, x.at - 0.25); if(a === "right") x.at += 0.25;
     if(a === "del"){ notes.splice(sel, 1); sel = -1; }
     if(["up", "down"].includes(a)) playNote(x.n, 0.4);
     if(a !== "del"){ notes.sort((p, q) => p.at - q.at); sel = notes.indexOf(x); }
