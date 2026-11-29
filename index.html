@@ -212,7 +212,7 @@ body.labels2 .bk .lbl{display:block;position:absolute;bottom:6px;left:0;right:0;
 .staff svg{display:block;max-width:100%}
 .dots{display:flex;gap:8px;justify-content:center;margin:14px 0}.dots i{width:14px;height:14px;border-radius:50%;background:var(--soft);border:2px solid var(--line)}.dots i.on{background:var(--good);border-color:var(--good)}
 .rhy{position:relative;display:flex;gap:4px;height:54px;margin:12px 0 4px}
-.rhy .rn{background:#fff;border:3px solid var(--ink);border-radius:10px}.rhy .rr{border:2px dashed var(--line);border-radius:10px}
+.rhy .rn{background:var(--card);border:3px solid var(--ink);border-radius:10px}.rhy .rr{border:2px dashed var(--line);border-radius:10px}
 .rhy .rn.hit{background:var(--good-tint);border-color:var(--good)}.rhy .rn.miss{background:var(--bad-tint);border-color:var(--bad)}.rhy .rn.short{background:var(--warn-soft);border-color:var(--warn)}
 .rhy #ph{position:absolute;top:-6px;bottom:-6px;width:3px;background:var(--coral);border-radius:2px;opacity:0}
 .rcount{display:flex;font-size:13px;color:var(--ink2);font-weight:600}.rcount span{flex:1;text-align:left;padding-left:6px}
@@ -452,6 +452,11 @@ body.songpg .kbbar{display:none}
 .btn.danger{background:var(--bad);color:#fff}
 .seg button.on{background:var(--ink);color:var(--paper)}
 .rhy .rn.early{background:color-mix(in srgb,var(--early) 25%,var(--card));border-color:var(--early)}.rhy .rn.late{background:color-mix(in srgb,var(--late) 22%,var(--card));border-color:var(--late)}
+/* rhythm boxes: border/fill color = timing; on hold screens the fill shows how long you held */
+.rhy .rn.hit{--c:var(--good-tint)}.rhy .rn.early{--c:color-mix(in srgb,var(--early) 30%,var(--card))}.rhy .rn.late{--c:color-mix(in srgb,var(--late) 26%,var(--card))}
+.rhy .rn.held{background:linear-gradient(90deg,var(--c) var(--fill),var(--card) var(--fill))}
+.rleg{margin-top:8px}.rleg .dt{display:inline-block;width:12px;height:12px;border-radius:50%}.rleg .dt.g{background:var(--good)}.rleg .dt.y{background:var(--early)}.rleg .dt.l{background:var(--late)}.rleg .dt.b{background:var(--bad)}
+.rleg .fillk{display:inline-block;width:22px;height:12px;border:2px solid var(--good);border-radius:4px;background:linear-gradient(90deg,var(--good-tint) 55%,var(--card) 55%)}
 </style>
 </head>
 <body>
@@ -857,7 +862,7 @@ new MutationObserver(ms => { if(LANG === "en") return; for(const m of ms){ if(m.
 document.addEventListener("DOMContentLoaded", applyLang);
 applyLang();
 
-const APP_VERSION = "0.8.3"; // set by build.py from src/VERSION
+const APP_VERSION = "0.8.4"; // set by build.py from src/VERSION
 function h(html){ const hn = document.getElementById("hnav"); if(hn) hn.innerHTML = ""; screenEl.innerHTML = html; return screenEl; }
 // optional link on the right of the logo row (set after h())
 function headerNav(html){ const hn = document.getElementById("hnav"); hn.innerHTML = html; translateTree(hn); return hn; }
@@ -2630,17 +2635,19 @@ S.rhythm = o => ({ keys: true, labels: o.labels, render(){
   h(`${kick(o.kicker)}<h1>${o.title}</h1><p>${o.line}</p>
     ${o.staff ? `<div class="staff" id="stf"></div>` : ""}${o.staff && o.blocks === false ? `<div class="rhy" id="rhy" style="height:10px;opacity:.0001">${pat.map(d => `<span class="${d > 0 ? "rn" : "rr"}" style="flex:${Math.abs(d)}"></span>`).join("")}<i id="ph"></i></div>` : `<div class="rhy ${o.hidden ? "hid" : ""}" id="rhy">${pat.map((d, i) => `<span class="${d > 0 ? "rn" : "rr"}" style="flex:${Math.abs(d)}"></span>`).join("")}<i id="ph"></i></div>
     <div class="rcount">${range(1, Math.ceil(total)).map(i => `<span>${((i - 1) % beats) + 1}</span>`).join("")}</div>`}
+    ${o.staff && o.blocks === false ? "" : `<div class="evleg rleg"><span><i class="dt g"></i>On time</span><span><i class="dt y"></i>Early</span><span><i class="dt l"></i>Late</span><span><i class="dt b"></i>Missed</span>${o.holds ? `<span><i class="fillk"></i>Fill = how long you held</span>` : ""}</div>`}
     <div class="row" style="justify-content:center;margin-top:12px;gap:10px"><button class="btn ghost" id="hear">Hear it</button><button class="btn" id="go">Start</button></div>
     <div class="cdslot" id="cdslot"></div><div class="feedback" id="fb"></div>${footer("Continue", false)}`); wireFooter();
   fitKeys(48, 72); const K = o.key || 60; setHints([K]);
   if(o.staff) drawStaff($("#stf"), o.staff);
   let run = null, presses = [], m = null, raf = 0;
   const blocks = () => [...screenEl.querySelectorAll(".rn")];
+  const setFill = (i, len, d, spb) => { const b = blocks()[i]; if(!b) return; b.classList.add("held"); b.style.setProperty("--fill", Math.round(Math.min(1, len / (d * spb)) * 100) + "%"); };
   const stop = () => { m?.stop(); cancelAnimationFrame(raf); run = null; };
   const anim = (start) => { const ph = $("#ph"); const spb = 60 / bpm; const loop = () => { const x = (ctx.currentTime - start) / spb / total; if(ph){ ph.style.left = Math.max(0, Math.min(1, x)) * 100 + "%"; ph.style.opacity = x >= 0 && x <= 1 ? 1 : 0; } if(x <= 1.05) raf = requestAnimationFrame(loop); }; loop(); };
   $("#hear").onclick = () => { stop(); clearLater(); const spb = 60 / bpm; m = metro(bpm, { beats, total: beats + total });
     const start = m.t0 + beats * spb; after((start - ctx.currentTime) * 1000, () => playSeq(ons.map(x => ({ n: K, at: x.at, d: o.holds ? x.d : Math.min(0.5, x.d) })), bpm)); anim(start); };
-  $("#go").onclick = () => { stop(); clearLater(); presses = []; live.clear(); blocks().forEach(b => b.className = "rn"); fb("", "");
+  $("#go").onclick = () => { stop(); clearLater(); presses = []; live.clear(); blocks().forEach(b => { b.className = "rn"; b.style.removeProperty("--fill"); }); fb("", "");
     const spb = 60 / bpm; m = metro(bpm, { beats, total: beats + total + 1 }); const start = m.t0 + beats * spb; run = { start, spb }; anim(start);
     countBadge(start, beats, spb, $("#cdslot")); after((start - ctx.currentTime) * 1000, () => fb("", ""));
     after((start + (total + 0.6) * spb - ctx.currentTime) * 1000, finish); };
@@ -2649,7 +2656,8 @@ S.rhythm = o => ({ keys: true, labels: o.labels, render(){
       presses.forEach((p, j) => { if(used.has(j)) return; const d = Math.abs(p.t - want); if(d < bd){ bd = d; best = j; } });
       const ok = best >= 0 && bd < Math.min(0.17, spb * 0.4); const b = blocks()[i];
       if(ok){ used.add(best); hit++; let good = true; if(o.holds){ const len = (presses[best].off || presses[best].t + 0.05) - presses[best].t; good = len > x.d * spb * 0.6 && len < x.d * spb + 0.35; if(good) holdOk++; }
-        const dd = presses[best].t - want; b && (b.className = "rn " + (!good ? "short" : Math.abs(dd) < 0.07 ? "hit" : dd < 0 ? "early" : "late")); } else b && (b.className = "rn miss"); });
+        const dd = presses[best].t - want; b && (b.className = "rn " + (Math.abs(dd) < 0.07 ? "hit" : dd < 0 ? "early" : "late"));
+        if(o.holds) setFill(i, (presses[best].off || ctx.currentTime) - presses[best].t, x.d, spb); } else b && (b.className = "rn miss"); });
     const extra = presses.length - used.size; stop(); $("#rhy")?.classList.remove("hid");
     const pass = hit / ons.length >= 0.75 && extra <= Math.max(1, ons.length / 4) && (!o.holds || holdOk / ons.length >= 0.6);
     if(pass){ fb("good", o.holds ? `${hit} of ${ons.length} on time, ${holdOk} held right.` : `${hit} of ${ons.length} on time.`); score(1, 1); enableNext(); $("#go").textContent = "Again"; }
@@ -2665,7 +2673,7 @@ S.rhythm = o => ({ keys: true, labels: o.labels, render(){
     live.add(bi); presses[presses.length - 1].bi = bi; const kind = Math.abs(bd) < 0.07 ? "hit" : bd < 0 ? "early" : "late"; const b = blocks()[bi]; if(b) b.className = "rn " + kind;
     flash(n, kind === "hit" ? "ok" : "no"); fb(kind === "hit" ? "good" : "bad", kind === "hit" ? "On time" : kind === "early" ? "A bit early" : "A bit late"); };
   const offH = n => { if(!run) return; for(let i = presses.length - 1; i >= 0; i--) if(presses[i].n === n && !presses[i].off){ presses[i].off = ctx.currentTime;
-      if(o.holds && presses[i].bi !== undefined){ const x = ons[presses[i].bi], len = presses[i].off - presses[i].t; if(len < x.d * run.spb * 0.6){ const b = blocks()[presses[i].bi]; if(b) b.className = "rn short"; fb("bad", x.d > 1 ? `Let go too soon. Hold for ${x.d} beats.` : "Let go too soon."); } else if(x.d > 1) fb("good", "Held for the full length"); }
+      if(o.holds && presses[i].bi !== undefined){ const x = ons[presses[i].bi], len = presses[i].off - presses[i].t; setFill(presses[i].bi, len, x.d, run.spb); if(len < x.d * run.spb * 0.6){ fb("bad", x.d > 1 ? `Let go too soon. Hold for ${x.d} beats.` : "Let go too soon."); } else if(x.d > 1) fb("good", "Held for the full length"); }
       break; } };
   releaseHooks.add(offH);
   this.auto = () => { $("#go").click(); const { start, spb } = run; ons.forEach(x => { after((start + x.at * spb - ctx.currentTime) * 1000, () => press(K)); after((start + (x.at + x.d * 0.85) * spb - ctx.currentTime) * 1000, () => release(K)); }); };
