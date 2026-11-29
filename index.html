@@ -528,6 +528,13 @@ body.v-lesson #go.recording::before{-webkit-mask:none;mask:none;width:12px;heigh
 .myacts{display:flex;gap:8px;margin-top:6px}
 .myacts .myedit,.myacts .mydel{position:static;transform:none;border:1.5px solid var(--line);background:var(--card);color:var(--ink2);font:inherit;font-size:12px;font-weight:700;cursor:pointer;padding:2px 10px;border-radius:99px}
 .myacts .mydel.sure{background:var(--bad);border-color:var(--bad);color:#fff}
+.viewrow{display:flex;justify-content:flex-end;margin:4px 0 6px}
+.viewrow .seg button{padding:4px 12px;font-size:13px}
+.rollwrap.vhide{position:absolute;left:-9999px;width:700px}
+.notesheet{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:4px 0;overflow-x:hidden;overflow-y:auto;max-height:250px;scroll-behavior:smooth}
+.notesheet svg{display:block;max-width:100%}
+.notesheet .vf-stavenote.cur path,.notesheet .vf-stavenote.cur .vf-notehead *{fill:var(--coral);stroke:var(--coral)}
+.notesheet .vf-stavenote.done path,.notesheet .vf-stavenote.done .vf-notehead *{fill:var(--good);stroke:var(--good)}
 </style>
 </head>
 <body>
@@ -935,7 +942,7 @@ new MutationObserver(ms => { if(LANG === "en") return; for(const m of ms){ if(m.
 document.addEventListener("DOMContentLoaded", applyLang);
 applyLang();
 
-const APP_VERSION = "0.8.28"; // set by build.py from src/VERSION
+const APP_VERSION = "0.8.29"; // set by build.py from src/VERSION
 function h(html){ const hn = document.getElementById("hnav"); if(hn) hn.innerHTML = ""; screenEl.innerHTML = html; return screenEl; }
 // optional link on the right of the logo row (set after h())
 function headerNav(html){ const hn = document.getElementById("hnav"); hn.innerHTML = html; translateTree(hn); return hn; }
@@ -2356,6 +2363,7 @@ function go(i){
   document.body.classList.toggle("kbref", !current.keys && parseInt(lid) >= 2 && !current.noKb && !screenEl.querySelector(".handpic, .side-hand"));
   if(document.body.classList.contains("kbref") && current.labels === undefined) document.body.classList.add("labels");
   document.body.classList.toggle("songpg", lessonId.startsWith("song:")); document.body.classList.toggle("refpg", lessonId === "ref");
+  window.onScreen?.();
   pushNav({ v: "lesson", id: lessonId, i });
 }
 // every screen has its own link: #2.4.5 (lesson screen), #S15.1 (song screen), #R (reference), #home, #songs, #settings, #stage3, #daily
@@ -3996,7 +4004,7 @@ function listenRoll(cv, s){
   const PX = W / 5, LINE = W * 0.22, pad = 16, rowH = Math.min(34, (H - 2 * pad) / Math.max(1, hi - lo + 1) * 1.6), spb = 60 / s.bpm;
   const Y = n => hi === lo ? H / 2 : pad + (hi - n) / (hi - lo) * (H - 2 * pad - rowH);
   let t0 = null, raf = 0;
-  const draw = () => { const pos = t0 === null ? -0.5 : (ctx.currentTime - t0) / spb;
+  const draw = () => { const pos = t0 === null ? -0.5 : (ctx.currentTime - t0) / spb; window._songCur = sq.findIndex(x => pos >= x.at && pos < x.at + x.d); window._songDone = -1;
     g.clearRect(0, 0, W, H); g.strokeStyle = themeColor("line");
     for(let b = Math.ceil(pos - 2); b < pos + 8; b++){ if(b < 0) continue; const x = LINE + (b - pos) * PX; g.lineWidth = isBar(s, b) ? 2 : 1; g.beginPath(); g.moveTo(x, 4); g.lineTo(x, H - 4); g.stroke(); }
     sq.forEach(x => { const x0 = LINE + (x.at - pos) * PX, w = Math.max(10, x.d * PX - 6); if(x0 + w < 0 || x0 > W) return;
@@ -4057,6 +4065,7 @@ S.songWait = s => ({ keys: true, labels: true, render(){
   const draw = () => {
     if(demo !== null && (ctx.currentTime - demo) / spb > endB + 0.3) demo = null;
     const target = k < N ? sq[k].at : sq[N - 1].at + sq[N - 1].d; if(demo !== null) pos = Math.max(-0.5, (ctx.currentTime - demo) / spb); else pos += (target - pos) * 0.18;
+    window._songCur = demo !== null ? sq.findIndex(x => pos >= x.at && pos < x.at + x.d) : k; window._songDone = demo !== null ? -1 : k;
     g.clearRect(0, 0, W, H); g.strokeStyle = themeColor("line");
     for(let b = Math.ceil(pos - 2); b < pos + 8; b++){ if(b < 0) continue; const x = LINE + (b - pos) * PX; g.lineWidth = isBar(s, b) ? 2 : 1; g.beginPath(); g.moveTo(x, 4); g.lineTo(x, H - 4); g.stroke(); }
     sq.forEach((x, i) => { const x0 = LINE + (x.at - pos) * PX, w = Math.max(10, x.d * PX - 6); if(x0 + w < 0 || x0 > W) return;
@@ -4121,6 +4130,7 @@ S.songTimed = (s, o) => ({ keys: true, render(){
   const col = r => !r ? null : r.miss ? themeColor("bad") : Math.abs(r.d) < 0.09 ? themeColor("good") : themeColor(r.d < 0 ? "early" : "late");
   const draw = () => {
     const beatNow = run ? (run.paused ? run.pb : (ctx.currentTime - run.start) / spb) : demo !== null ? (ctx.currentTime - demo) / spb : -1;
+    window._songCur = sq.findIndex(x => beatNow >= x.at && beatNow < x.at + x.d); window._songDone = -1;
     g.clearRect(0, 0, W, H);
     // bar lines
     g.strokeStyle = css.getPropertyValue("--line"); g.lineWidth = 1;
@@ -4545,6 +4555,70 @@ showSongs = function(){
     row.append(e, x); (c.querySelector(".sinfo") || c).appendChild(row); });
   const a = document.createElement("div"); a.className = "card stagecard open addcard"; a.innerHTML = `<span class="n">+</span><span class="sinfo"><b>Add a song</b><span>Play any melody once and practise it here</span></span>`;
   a.onclick = () => startLesson("addsong"); g.appendChild(a); translateTree?.(g);
+};
+
+// ---------- Songs: switch the roll (bars) to music notation (staff) ----------
+const songViewPref = () => load().songView || "roll";
+const VF_DUR = [[4, "w", 0], [3, "h", 1], [2, "h", 0], [1.5, "q", 1], [1, "q", 0], [0.75, "8", 1], [0.5, "8", 0], [0.25, "16", 0]];
+const vfDurs = d => { const out = []; while(d > 0.2){ const x = VF_DUR.find(([v]) => v <= d + 1e-6); if(!x) break; out.push(x); d -= x[0]; } return out; };
+const VF_KEYS = { "C major": "C", "G major": "G", "D major": "D", "A major": "A", "E major": "E", "F major": "F", "B♭ major": "Bb", "E♭ major": "Eb", "A minor": "Am", "E minor": "Em", "D minor": "Dm", "G minor": "Gm", "B minor": "Bm", "C minor": "Cm" };
+// split the song into bars: [{ len, items: [{ n|null, dur, dot, idx, tie }] }]
+function songBars(s){
+  const sq = songSeq(s), bb = s.beats || 4, pu = s.pickup || 0, end = Math.max(...sq.map(x => x.at + x.d));
+  const starts = [0]; for(let b = pu || bb; b < end - 1e-6; b += bb) starts.push(b);
+  return starts.map((b0, bi) => { const b1 = bi + 1 < starts.length ? starts[bi + 1] : Math.max(end, b0 + (bi === 0 && pu ? pu : bb)), items = []; let t = b0;
+    const push = (n, d, idx, tie) => vfDurs(d).forEach(([, c, dot], j) => items.push({ n, dur: c, dot, idx, tie: n !== null && (tie || j > 0) }));
+    sq.forEach((x, i) => { const a = Math.max(x.at, b0), z = Math.min(x.at + x.d, b1); if(z <= a + 1e-6) return;
+      if(a > t + 1e-6) push(null, a - t, -1); push(x.n, z - a, i, x.at < b0 - 1e-6); t = z; });
+    if(b1 > t + 1e-6 && bi + 1 < starts.length) push(null, b1 - t, -1);
+    return { len: b1 - b0, items }; });
+}
+function drawSheet(el, s){
+  return loadVF().then(() => {
+    const VF = Vex.Flow; el.innerHTML = ""; const bars = songBars(s), flat = songFlat(s), key = VF_KEYS[songKey(s)], keyAcc = key ? new Set(keySigPcs(key)) : new Set();
+    const W = Math.max(300, el.clientWidth || 600), per = W < 520 ? 2 : W < 760 ? 3 : 4, rowsN = Math.ceil(bars.length / per), RH = 112;
+    const r = new VF.Renderer(el, VF.Renderer.Backends.SVG); r.resize(W, rowsN * RH + 16); const c = r.getContext(); const map = {};
+    const ink = themeColor("ink"); c.setFillStyle(ink); c.setStrokeStyle(ink);
+    let prevLast = null;
+    bars.forEach((bar, bi) => { const row = Math.floor(bi / per), col = bi % per, first = col === 0, hw = (row === 0 ? 70 : 40) + (key && key !== "C" && key !== "Am" ? 12 * keySigPcs(key).length : 0), bw = (W - 12 - hw) / per;
+      const st = new VF.Stave(first ? 6 : 6 + hw + col * bw, 10 + row * RH, first ? hw + bw : bw);
+      if(first){ st.addClef("treble"); if(key && key !== "C" && key !== "Am") st.addKeySignature(key); }
+      if(bi === 0) st.addTimeSignature(`${s.beats || 4}/4`);
+      if(bi === bars.length - 1) st.setEndBarType(VF.Barline.type.END);
+      st.setContext(c).draw();
+      const notes = bar.items.map(it => { const sn = new VF.StaveNote({ clef: "treble", keys: [it.n === null ? "b/4" : vfKey(it.n, flat)], duration: it.dur + (it.n === null ? "r" : ""), auto_stem: true });
+        if(it.n !== null){ const nmx = nm(it.n, flat); if(nmx.length > 1 && !keyAcc.has(pc(it.n))) sn.addModifier(new VF.Accidental(nmx[1] === "♯" ? "#" : "b"), 0); else if(nmx.length === 1 && key && keyAccNat(key, it.n)) sn.addModifier(new VF.Accidental("n"), 0); }
+        if(it.dot) VF.Dot.buildAndAttach([sn], { all: true }); it.sn = sn; return sn; });
+      if(!notes.length) return;
+      const voice = new VF.Voice({ num_beats: Math.max(1, Math.round(bar.len * 4)), beat_value: 16 }).setMode(VF.Voice.Mode.SOFT).addTickables(notes);
+      const beams = VF.Beam.generateBeams(notes.filter(n => !n.isRest()));
+      new VF.Formatter().joinVoices([voice]).format([voice], Math.max(40, st.getNoteEndX() - st.getNoteStartX() - 10)); voice.draw(c, st); beams.forEach(b => b.setContext(c).draw());
+      bar.items.forEach((it, j) => { if(it.idx >= 0){ (map[it.idx] = map[it.idx] || []).push(it.sn); }
+        if(it.tie){ const prev = j > 0 ? bar.items[j - 1] : prevLast; if(prev && prev.n === it.n && prev.sn) new VF.StaveTie({ first_note: prev.sn, last_note: it.sn, first_indices: [0], last_indices: [0] }).setContext(c).draw(); } });
+      prevLast = bar.items[bar.items.length - 1]; });
+    const sv = el.querySelector("svg"); if(sv){ sv.setAttribute("role", "img"); sv.style.height = (rowsN * RH + 16) + "px"; sv.style.width = W + "px"; }
+    const els = {}; Object.entries(map).forEach(([i, sns]) => els[i] = sns.map(sn => sn.getSVGElement?.() || sn.attrs?.el).filter(Boolean));
+    return els;
+  });
+}
+let sheetTimer = 0;
+window.onScreen = () => {
+  clearInterval(sheetTimer); window._songCur = -1; window._songDone = -1;
+  if(!lessonId.startsWith("song:")) return; const rw = screenEl.querySelector(".rollwrap"); if(!rw) return;
+  const s = SONGS.find(x => "song:" + x.id === lessonId); if(!s) return;
+  const bar = document.createElement("div"); bar.className = "viewrow";
+  bar.innerHTML = `<div class="seg" id="vseg"><button data-v="roll">Bars</button><button data-v="staff">Notation</button></div>`;
+  const sheet = document.createElement("div"); sheet.className = "notesheet"; sheet.id = "sheet";
+  rw.parentNode.insertBefore(bar, rw); rw.parentNode.insertBefore(sheet, rw.nextSibling);
+  let els = null, lastCur = -2, lastDone = -2;
+  const paint = () => { if(!els) return; const cur = window._songCur ?? -1, done = window._songDone ?? -1; if(cur === lastCur && done === lastDone) return; lastCur = cur; lastDone = done;
+    Object.entries(els).forEach(([i, es]) => es.forEach(e => { e.classList.toggle("cur", +i === cur); e.classList.toggle("done", done >= 0 && +i < done); }));
+    const ce = els[cur]?.[0]; if(ce){ const sr = sheet.getBoundingClientRect(), er = ce.getBoundingClientRect(), top = er.top - sr.top + sheet.scrollTop;
+      if(top < sheet.scrollTop + 10 || top > sheet.scrollTop + sheet.clientHeight - 60) sheet.scrollTop = Math.max(0, top - 30); } };
+  const apply = v => { const staff = v === "staff"; rw.classList.toggle("vhide", staff); sheet.hidden = !staff; bar.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === v));
+    clearInterval(sheetTimer); if(staff){ if(!els){ drawSheet(sheet, s).then(m => { els = m; lastCur = -2; paint(); }); } sheetTimer = setInterval(paint, 60); } };
+  bar.querySelectorAll("button").forEach(b => b.onclick = () => { const p = load(); p.songView = b.dataset.v; save(p); apply(b.dataset.v); });
+  apply(songViewPref());
 };
 
 // ---------- Daily practice: spaced review of task screens + streak ----------
