@@ -805,7 +805,7 @@ new MutationObserver(ms => { if(LANG === "en") return; for(const m of ms){ if(m.
 document.addEventListener("DOMContentLoaded", applyLang);
 applyLang();
 
-const APP_VERSION = "0.6.2"; // set by build.py from src/VERSION
+const APP_VERSION = "0.6.3"; // set by build.py from src/VERSION
 function h(html){ const hn = document.getElementById("hnav"); if(hn) hn.innerHTML = ""; screenEl.innerHTML = html; return screenEl; }
 // optional link on the right of the logo row (set after h())
 function headerNav(html){ const hn = document.getElementById("hnav"); hn.innerHTML = html; translateTree(hn); return hn; }
@@ -3910,7 +3910,7 @@ S.songTimed = (s, o) => ({ keys: true, render(){
   h(`${songSteps()}<h1>${s.title}</h1><p>Play each note as it reaches the line.</p>
     <div class="songstat"><span><i class="dt g"></i><span id="sp">0 on time</span></span><span><i class="dt y"></i><span id="sy">0 early</span></span><span><i class="dt l"></i><span id="sz">0 late</span></span><span><i class="dt b"></i><span id="se">0 missed</span></span></div>
     <div class="rollwrap"><canvas id="roll" width="700" height="190"></canvas></div>
-    <div class="speedrow"><span class="muted">Speed</span><button class="spbtn" id="slower" aria-label="Slower">−</button><b id="spd">${Math.round(speed * 100)}%</b><button class="spbtn" id="faster" aria-label="Faster">+</button><button class="clickbtn" id="clk" aria-pressed="true">Click on</button><button class="clickbtn" id="lit" aria-pressed="true">Lights on</button></div>
+    <div class="speedrow"><span class="muted">Speed</span><button class="spbtn" id="slower" aria-label="Slower">−</button><b id="spd">${Math.round(speed * 100)}%</b><button class="spbtn" id="faster" aria-label="Faster">+</button></div><div class="speedrow"><button class="clickbtn" id="clk" aria-pressed="true">Click on</button><button class="clickbtn" id="lit" aria-pressed="true">Lights on</button></div>
     <div class="row" style="justify-content:center;gap:10px;margin-top:10px"><button class="btn ghost" id="hear">Hear it</button><button class="btn" id="go">Start</button></div>
     <div class="scorecard" id="scorecard"></div><div class="feedback" id="fb"></div>${footer("Continue")}`); wireFooter(); wireSteps();
   fitKeys(lo, hi);
