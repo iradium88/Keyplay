@@ -670,13 +670,15 @@ function loadTrain(c){
   const url = URL.createObjectURL(new Blob([pulseFill.toString() + TRAIN_SRC], { type: "application/javascript" }));
   c.audioWorklet.addModule(url).then(() => { trainReady = true; }).catch(() => {});
 }
-function startTrain(rate){
+// soft: a mellow version (low lowpass, gentle fade in) for screens that compare pitches, not timbre
+function startTrain(rate, soft = false){
   const c = audio();
   if(train){ train.target = rate; if(train.port) train.port.postMessage(rate); return; }
   const sr = c.sampleRate;
   const hp = c.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 35;
-  const lp = c.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 3200; lp.Q.value = 0.5;
-  const g = c.createGain(); g.gain.setValueAtTime(0, c.currentTime); g.gain.linearRampToValueAtTime(0.9, c.currentTime + 0.02);
+  const lp = c.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = soft ? Math.max(700, rate * 2.2) : 3200; lp.Q.value = soft ? 0.3 : 0.5;
+  let lp2 = null; if(soft){ lp2 = c.createBiquadFilter(); lp2.type = "lowpass"; lp2.frequency.value = Math.max(700, rate * 2.2); lp2.Q.value = 0.3; }
+  const g = c.createGain(); g.gain.setValueAtTime(0, c.currentTime); g.gain.linearRampToValueAtTime(soft ? 1.6 : 0.9, c.currentTime + (soft ? 0.08 : 0.02));
   let node, st;
   if(trainReady){
     node = new AudioWorkletNode(c, "pulse-train", { numberOfInputs: 0, outputChannelCount: [1] });
@@ -686,12 +688,12 @@ function startTrain(rate){
     st = { target: rate, cur: rate, since: 1e9, node, g };
     node.onaudioprocess = e => pulseFill(st, e.outputBuffer.getChannelData(0), sr);
   }
-  node.connect(hp); hp.connect(lp); lp.connect(g); g.connect(master);
+  node.connect(hp); hp.connect(lp); if(lp2){ lp.connect(lp2); lp2.connect(g); } else lp.connect(g); g.connect(master);
   train = st;
 }
 function stopTrain(){
   if(!train) return; const st = train; train = null;
-  const t = ctx.currentTime; st.g.gain.cancelScheduledValues(t); st.g.gain.setValueAtTime(st.g.gain.value, t); st.g.gain.linearRampToValueAtTime(0, t + 0.04);
+  const t = ctx.currentTime; st.g.gain.cancelScheduledValues(t); st.g.gain.setValueAtTime(st.g.gain.value, t); st.g.gain.linearRampToValueAtTime(0, t + 0.12);
   setTimeout(() => { try { st.node.disconnect(); st.node.onaudioprocess = null; if(st.port) st.port.close(); } catch(e){} }, 80);
 }
 
@@ -863,7 +865,7 @@ new MutationObserver(ms => { if(LANG === "en") return; for(const m of ms){ if(m.
 document.addEventListener("DOMContentLoaded", applyLang);
 applyLang();
 
-const APP_VERSION = "0.8.8"; // set by build.py from src/VERSION
+const APP_VERSION = "0.8.9"; // set by build.py from src/VERSION
 function h(html){ const hn = document.getElementById("hnav"); if(hn) hn.innerHTML = ""; screenEl.innerHTML = html; return screenEl; }
 // optional link on the right of the logo row (set after h())
 function headerNav(html){ const hn = document.getElementById("hnav"); hn.innerHTML = html; translateTree(hn); return hn; }
@@ -1023,7 +1025,7 @@ const L12 = [
         <button class="choice" data-a="0">Slow</button><button class="choice" data-a="1">Fast</button></div>
       <div class="feedback" id="fb"></div>
       ${footer("Continue", false)}`); wireFooter();
-      let tm; const play = (r, id) => { clearTimeout(tm); stopTrain(); startTrain(r); tm = setTimeout(stopTrain, 1000); heard.add(id); if(heard.size === 2) $("#q").classList.remove("hidden"); };
+      let tm; const play = (r, id) => { clearTimeout(tm); stopTrain(); startTrain(r, true); tm = setTimeout(stopTrain, 1100); heard.add(id); if(heard.size === 2) $("#q").classList.remove("hidden"); };
       $("#a").onclick = () => play(220, "a"); $("#b").onclick = () => play(440, "b");
       screenEl.querySelectorAll(".choice").forEach(b => b.onclick = () => {
         if(b.dataset.a === "1"){ b.classList.add("right"); $("#fb").className = "feedback good";
@@ -1042,7 +1044,7 @@ const L12 = [
       </div>
       <p class="muted" style="margin-top:12px">The two sounds you just heard.</p>
       ${footer("Continue")}`); wireFooter();
-      let tm; const play = r => { clearTimeout(tm); stopTrain(); startTrain(r); tm = setTimeout(stopTrain, 1000); };
+      let tm; const play = r => { clearTimeout(tm); stopTrain(); startTrain(r, true); tm = setTimeout(stopTrain, 1100); };
       $("#fa").onclick = () => play(220); $("#fb2").onclick = () => play(440);
       this.cleanup = () => { clearTimeout(tm); stopTrain(); };
   }},
