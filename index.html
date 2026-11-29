@@ -450,6 +450,7 @@ body.songpg .kbbar{display:none}
 .seg button{border:0;background:none;padding:6px 14px;border-radius:99px;font:inherit;font-weight:600;font-size:14px;color:var(--ink2);cursor:pointer}
 .seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px color-mix(in srgb,var(--shadow) 15%,transparent)}
 .btn.danger{background:var(--bad);color:#fff}
+.seg button.on{background:var(--ink);color:var(--paper)}
 </style>
 </head>
 <body>
@@ -855,7 +856,7 @@ new MutationObserver(ms => { if(LANG === "en") return; for(const m of ms){ if(m.
 document.addEventListener("DOMContentLoaded", applyLang);
 applyLang();
 
-const APP_VERSION = "0.8.0"; // set by build.py from src/VERSION
+const APP_VERSION = "0.8.1"; // set by build.py from src/VERSION
 function h(html){ const hn = document.getElementById("hnav"); if(hn) hn.innerHTML = ""; screenEl.innerHTML = html; return screenEl; }
 // optional link on the right of the logo row (set after h())
 function headerNav(html){ const hn = document.getElementById("hnav"); hn.innerHTML = html; translateTree(hn); return hn; }
