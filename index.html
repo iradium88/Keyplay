@@ -515,6 +515,14 @@ body.refpg #screen h1{margin-top:0}
 body.v-lesson #go.recording{background:var(--bad);border-color:var(--bad)}
 body.v-lesson #go.recording::before{-webkit-mask:none;mask:none;width:12px;height:12px;border-radius:2px;background:currentColor}
 #edit #roll{cursor:pointer}
+.prwrap{overflow-x:auto;border:2px solid var(--line);border-radius:12px;background:var(--card);margin-top:8px;-webkit-overflow-scrolling:touch}
+.prwrap canvas{display:block;touch-action:none;cursor:pointer}
+.edhelp{margin:8px 0 4px;text-align:center;font-size:13px}
+.edbar.top{justify-content:flex-start;margin-top:4px}.edbar .sp{flex:1}
+.edbar button:disabled{opacity:.4;cursor:default}
+.bpmset{display:flex;align-items:center;gap:6px}
+.bpmset input{width:64px;text-align:center;font:inherit;font-weight:700;padding:6px;border:2px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+.bpmset button{width:34px;height:34px;border-radius:50%;border:2px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:18px;font-weight:700;cursor:pointer}
 </style>
 </head>
 <body>
@@ -922,7 +930,7 @@ new MutationObserver(ms => { if(LANG === "en") return; for(const m of ms){ if(m.
 document.addEventListener("DOMContentLoaded", applyLang);
 applyLang();
 
-const APP_VERSION = "0.8.20"; // set by build.py from src/VERSION
+const APP_VERSION = "0.8.21"; // set by build.py from src/VERSION
 function h(html){ const hn = document.getElementById("hnav"); if(hn) hn.innerHTML = ""; screenEl.innerHTML = html; return screenEl; }
 // optional link on the right of the logo row (set after h())
 function headerNav(html){ const hn = document.getElementById("hnav"); hn.innerHTML = html; translateTree(hn); return hn; }
@@ -4333,12 +4341,12 @@ function guessKey(sq){
   return { key: `${nm(60 + best.r, flat)} ${best.q}`, flat };
 }
 // recorded presses -> song: quantize to 8th notes, one note at a time, rests between
-function toSong(rec, bpm){
+function toSong(rec, bpm, beats = 4){
   const spb = 60 / bpm, q = x => Math.round(x * 2) / 2;
   let ev = rec.map(x => ({ n: x.n, at: q(x.t / spb), d: Math.max(0.5, q(x.d / spb)) })).filter(x => x.at >= -0.5);
   ev.sort((a, b) => a.at - b.at || b.n - a.n); ev = ev.filter((x, i) => i === 0 || x.at !== ev[i - 1].at);
   if(!ev.length) return null;
-  const first = Math.max(0, ev[0].at), inBar = first % 4, pickup = inBar ? 4 - inBar : 0;
+  const first = Math.max(0, ev[0].at), inBar = first % beats, pickup = inBar ? beats - inBar : 0;
   ev.forEach(x => x.at -= first);
   // length = how long the key was held (to the nearest 8th); a gap of an 8th or less counts as smooth (legato); letting go earlier leaves a rest
   ev.forEach((x, i) => { const nx = ev[i + 1]; x.d = Math.min(4, x.d); if(nx){ const gap = nx.at - x.at; x.d = gap - x.d <= 0.5 ? gap : Math.min(x.d, gap); } });
@@ -4362,72 +4370,125 @@ function songItems(notes){ const out = [];
 const itemsToNotes = it => it.flatMap(x => durTokens(x.d).map((t, i) => x.n === null || i ? "r" + t : NOTE_LETTERS[pc(x.n)] + (Math.floor(x.n / 12) - 1) + t)).join(" ");
 let myEditId = null;
 function editMySong(id){ myEditId = id; startLesson("addsong"); }
+// absolute notes [{n, at, d}] <-> song notation (one note at a time, rests fill the gaps)
+const notesToAbs = notes => { const out = []; let t = 0; songItems(notes).forEach(x => { if(x.n !== null) out.push({ n: x.n, at: t, d: x.d }); t += x.d; }); return out; };
+const absToNotes = ns => { const a = [...ns].sort((x, y) => x.at - y.at), it = []; let t = 0;
+  a.forEach((x, i) => { const nx = a[i + 1]; const d = nx ? Math.min(x.d, nx.at - x.at) : x.d; if(d <= 0) return; if(x.at > t) it.push({ n: null, d: x.at - t }); it.push({ n: x.n, d }); t = x.at + d; });
+  return itemsToNotes(it); };
 LESSONS["addsong"] = [{ keys: true, labels: true, render(){
   const ed = myEditId ? mySongs().find(x => x.id === myEditId) : null; myEditId = null;
-  let bpm = ed?.bpm || 100, m = null, on = false, t0 = 0, rec = [], items = ed ? songItems(ed.notes) : null, pickup = ed?.pickup || 0, sel = -1, r = null;
-  const open = new Map(), spb = () => 60 / bpm;
+  let bpm = ed?.bpm || 100, beats = ed?.beats || 4, m = null, on = false, t0 = 0, rec = [], notes = ed ? notesToAbs(ed.notes) : null, pickup = ed?.pickup || 0, sel = -1, ph = 0;
+  let undo = [], redo = [], play = null; const open = new Map(), spb = () => 60 / bpm;
   h(`<div class="kicker">My songs</div><h1>${ed ? "Edit song" : "Add a song"}</h1>${ed ? "" : `<p>Play the melody once with your right hand. Keyplay turns it into a song you can learn and score.</p>`}
     <div class="card addsong"><label>Name <input id="sname" maxlength="40" placeholder="My song"></label>
-      <div class="arow"><span>Tempo</span><div class="seg" id="tempo">${[60, 80, 100, 120].map(b => `<button data-b="${b}" class="${b === bpm ? "on" : ""}">${b}</button>`).join("")}</div></div>
-      <p class="muted" style="margin:0" id="rechelp">${ed ? "Record again to replace all notes, or fix single notes below." : "4 clicks, then play along with the click. Press Stop when you're done."}</p>
+      <div class="arow"><span>Tempo</span><div class="bpmset"><button data-bd="-1" aria-label="Slower">−</button><input id="bpmin" type="number" min="40" max="220" step="1" value="${bpm}" inputmode="numeric"><button data-bd="1" aria-label="Faster">+</button><span class="muted">BPM</span></div></div>
+      <div class="seg" id="tempo" style="align-self:flex-end">${[60, 80, 100, 120].map(b => `<button data-b="${b}" class="${b === bpm ? "on" : ""}">${b}</button>`).join("")}</div>
+      <div class="arow"><span>Time</span><div class="seg" id="tsig">${[2, 3, 4].map(b => `<button data-ts="${b}" class="${b === beats ? "on" : ""}">${b}/4</button>`).join("")}</div></div>
+      <p class="muted" style="margin:0">${ed ? "Record again to replace all notes, or edit them below." : "One bar of clicks, then play along with the click. Press Stop when you're done."}</p>
       <div class="row" style="justify-content:center;gap:10px"><button class="btn" id="go">${ed ? "Record again" : "Record"}</button></div>
       <div class="recind" id="recind" hidden></div>
       <div id="edit" hidden>
-        <div class="rollwrap"><canvas id="roll" width="700" height="170"></canvas></div>
-        <p class="muted" style="margin:8px 0 6px;text-align:center">Tap a note (here or on the roll) to pick it. Then play any key to change it, or use the buttons.</p>
-        <div class="edtoks" id="toks"></div>
-        <div class="edbar" id="edbar"><button data-a="down" title="Half step lower">− ½ step</button><button data-a="up" title="Half step higher">+ ½ step</button><button data-a="short">Shorter</button><button data-a="long">Longer</button><button data-a="rest">Rest ⇄ note</button><button data-a="add">Add after</button><button data-a="del" class="dang">Delete</button></div>
-        <div class="row" style="justify-content:center;gap:10px;margin-top:12px"><button class="btn ghost" id="hear">Hear it</button><button class="btn coral" id="save">${ed ? "Save changes" : "Save song"}</button></div>
+        <div class="edbar top"><button data-a="play" id="eplay">▶ Play from line</button><button data-a="bar">Play this bar</button><span class="sp"></span><button data-a="del" class="dang" title="Delete (Del)">Delete note</button><button data-a="undo" title="Undo (Ctrl+Z)">↶ Undo</button><button data-a="redo" title="Redo (Ctrl+Y)">↷ Redo</button></div>
+        <div class="prwrap" id="prwrap"><canvas id="pr" height="260"></canvas></div>
+        <p class="muted edhelp">Drag a note to move it, drag its right edge to make it longer or shorter, tap an empty spot to add one. Gaps become rests by themselves. Picked note: play a key to change it, or Delete.</p>
+        <div class="row" style="justify-content:center;gap:10px;margin-top:12px"><button class="btn coral" id="save">${ed ? "Save changes" : "Save song"}</button></div>
       </div></div>
     <div class="feedback" id="fb"></div>`);
   if(ed) $("#sname").value = ed.title;
   fitKeys(48, 72);
-  screenEl.querySelectorAll("#tempo button").forEach(b => b.onclick = () => { if(on) return; bpm = +b.dataset.b; screenEl.querySelectorAll("#tempo button").forEach(x => x.classList.toggle("on", x === b)); if(items) redraw(); });
-  const song = () => { const notes = itemsToNotes(items), sq = parseSong(notes); return { id: "preview", title: "preview", bpm, beats: 4, notes, pickup, ...(sq.length ? guessKey(sq) : {}) }; };
-  const redraw = () => { if(typeof playing !== "undefined" && playing){ clearTimeout(playing); playing = 0; r?.stop(); stopSounds(); hearLabel(false); }
-    $("#edit").hidden = false;
-    $("#toks").innerHTML = items.map((x, i) => `<button class="et${x.n === null ? " rest" : ""}${i === sel ? " on" : ""}" data-i="${i}"><b data-notr>${x.n === null ? "rest" : nm(x.n)}</b><small>${LEN_NAME[x.d] || x.d}</small></button>`).join("");
-    screenEl.querySelectorAll("#toks .et").forEach(b => b.onclick = () => { const i = +b.dataset.i; sel = sel === i ? -1 : i; if(sel >= 0 && items[sel].n !== null) playNote(items[sel].n, 0.5); redraw(); });
-    $("#edbar").classList.toggle("off", sel < 0);
-    setHints(sel >= 0 && items[sel].n !== null ? [items[sel].n] : []);
-    r?.stop(); const s = song(); r = listenRoll($("#roll"), s);
-    $("#roll").onclick = e => { const cv = $("#roll"), bx = cv.getBoundingClientRect(), x = (e.clientX - bx.left) * cv.width / bx.width, W = cv.width, beat = (x - W * 0.22) / (W / 5) - 0.5;
-      let t = 0, hit = -1; items.forEach((it, i) => { if(it.n !== null && beat >= t - 0.1 && beat < t + it.d) hit = i; t += it.d; });
-      if(hit >= 0){ sel = hit; playNote(items[sel].n, 0.5); redraw(); } };
-    fb("", `${items.filter(x => x.n !== null).length} notes · ${s.key || ""} · ${bpm} BPM`); };
+  const cv = $("#pr"), g = cv.getContext("2d"), RUL = 22, PXB = 56;
+  let lo = 60, hi = 72, rowH = 16;
+  const range = () => { const ns = notes.map(x => x.n); lo = Math.min(60, ...ns) - 1; hi = Math.max(72, ...ns) + 1; rowH = Math.max(12, Math.min(18, (260 - RUL) / (hi - lo + 1))); cv.height = RUL + rowH * (hi - lo + 1) + 4; };
+  const endBeat = () => Math.max(8, ...notes.map(x => x.at + x.d)) + 4;
+  const X = b => 10 + b * PXB, Y = n => RUL + (hi - n) * rowH;
+  const draw = playPos => {
+    const W = Math.max($("#prwrap").clientWidth, X(endBeat()) + 10); if(cv.width !== W) cv.width = W; cv.style.width = W + "px"; cv.style.height = cv.height + "px"; cv.style.maxWidth = "none";
+    g.clearRect(0, 0, cv.width, cv.height);
+    for(let n = lo; n <= hi; n++){ if(isBlack(n)){ g.fillStyle = themeColor("soft"); g.fillRect(0, Y(n), W, rowH); } }
+    for(let b = 0; b * PXB < W; b += 0.5){ const bar = isBar({ pickup, beats }, b) && b % 1 === 0; g.strokeStyle = themeColor(bar ? "ink2" : "line"); g.globalAlpha = b % 1 ? 0.35 : 1; g.lineWidth = bar ? 2 : 1;
+      g.beginPath(); g.moveTo(X(b), RUL); g.lineTo(X(b), cv.height); g.stroke(); g.globalAlpha = 1;
+      if(bar){ g.fillStyle = themeColor("ink2"); g.font = "bold 11px system-ui"; g.textBaseline = "middle"; g.fillText(String(Math.round((b - pickup) / beats) + (pickup ? 2 : 1)), X(b) + 4, RUL / 2); } }
+    g.fillStyle = themeColor("soft"); g.globalAlpha = 0.6; g.fillRect(0, 0, W, RUL); g.globalAlpha = 1;
+    const sl = $("#prwrap").scrollLeft; g.fillStyle = themeColor("ink2"); g.font = "10px system-ui"; g.textBaseline = "middle"; for(let n = lo; n <= hi; n++) if(pc(n) === 0) g.fillText(nmo(n), sl + 2, Y(n) + rowH / 2);
+    notes.forEach((x, i) => { const on = i === sel, now = playPos !== undefined && playPos >= x.at && playPos < x.at + x.d;
+      g.fillStyle = themeColor(on || now ? "coral" : "ink2"); g.beginPath(); g.roundRect(X(x.at) + 1, Y(x.n) + 1, x.d * PXB - 2, rowH - 2, 4); g.fill();
+      if(on){ g.fillStyle = "#fff"; g.fillRect(X(x.at + x.d) - 5, Y(x.n) + 3, 2, rowH - 6); }
+      g.fillStyle = "#fff"; g.font = `bold ${Math.min(12, rowH - 4)}px system-ui`; g.textBaseline = "middle"; g.fillText(nm(x.n), X(x.at) + 4, Y(x.n) + rowH / 2 + 1); });
+    const pp = playPos ?? ph; g.strokeStyle = themeColor("coral"); g.lineWidth = 2; g.beginPath(); g.moveTo(X(pp), 0); g.lineTo(X(pp), cv.height); g.stroke();
+    g.fillStyle = themeColor("coral"); g.beginPath(); g.moveTo(X(pp) - 6, 0); g.lineTo(X(pp) + 6, 0); g.lineTo(X(pp), 9); g.fill(); };
+  const refresh = () => { stopPlay(); notes.sort((a, b) => a.at - b.at); if(sel >= notes.length) sel = notes.length - 1; range(); draw();
+    screenEl.querySelector("[data-a=del]").disabled = sel < 0; screenEl.querySelector('[data-a=undo]').disabled = !undo.length; screenEl.querySelector('[data-a=redo]').disabled = !redo.length;
+    setHints(sel >= 0 ? [notes[sel].n] : []); const sq = notes.length ? guessKey(notes) : null; fb("", `${notes.length} notes${sq ? " · " + sq.key : ""} · ${bpm} BPM`); };
+  const snap = () => JSON.stringify(notes), push = () => { undo.push(snap()); if(undo.length > 80) undo.shift(); redo = []; };
+  const pickNote = i => { sel = i; if(i >= 0){ ph = notes[i].at; playNote(notes[i].n, 0.4); } };
+  // ---- playback from the play line ----
+  function stopPlay(){ if(!play) return; cancelAnimationFrame(play.raf); clearTimeout(play.to); play = null; stopSounds(); $("#eplay").textContent = "▶ Play from line"; draw(); }
+  const startPlay = (from, to) => { stopPlay(); audio(); const part = notes.filter(x => x.at >= from - 1e-6 && x.at < to - 1e-6).map(x => ({ n: x.n, at: x.at - from, d: Math.min(x.d, to - x.at) }));
+    if(!part.length) return; const st = ctx.currentTime + 0.05, len = Math.max(...part.map(x => x.at + x.d)); after(50, () => playSeq(part, bpm));
+    play = { raf: 0, to: setTimeout(stopPlay, len * spb() * 1000 + 300) }; $("#eplay").textContent = "■ Stop";
+    const tick = () => { if(!play) return; draw(from + (ctx.currentTime - st) / spb()); const wrap = $("#prwrap"), x = X(from + (ctx.currentTime - st) / spb()); if(x > wrap.scrollLeft + wrap.clientWidth - 40) wrap.scrollLeft = x - 60; play.raf = requestAnimationFrame(tick); }; tick(); };
+  // ---- pointer editing on the roll ----
+  let drag = null;
+  const at = e => { const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) * cv.width / r.width, y = (e.clientY - r.top) * cv.height / r.height; return { b: (x - 10) / PXB, y, n: hi - Math.floor((y - RUL) / rowH), x }; };
+  cv.onpointerdown = e => { if(on) return; const p = at(e); cv.setPointerCapture(e.pointerId);
+    if(p.y < RUL){ stopPlay(); ph = Math.max(0, Math.round(p.b * 2) / 2); sel = -1; refresh(); return; }
+    const i = notes.findIndex(x => p.n === x.n && p.b >= x.at && p.b < x.at + x.d);
+    if(i >= 0){ const x = notes[i], edge = X(x.at + x.d) - p.x < 10; drag = { i, mode: edge ? "len" : "move", b0: p.b, n0: p.n, at0: x.at, d0: x.d, nn0: x.n, before: snap(), moved: false }; pickNote(i); refresh(); }
+    else { push(); const b = Math.max(0, Math.floor(p.b * 2) / 2), n = Math.max(24, Math.min(96, p.n)); notes = notes.filter(o => o.at !== b); notes.push({ n, at: b, d: 1 }); notes.sort((a, c) => a.at - c.at); pickNote(notes.findIndex(x => x.at === b && x.n === n)); refresh(); } };
+  cv.onpointermove = e => { if(!drag) return; const p = at(e), x = notes[drag.i];
+    if(drag.mode === "move"){ const nat = Math.max(0, drag.at0 + Math.round((p.b - drag.b0) * 2) / 2), nn = Math.max(24, Math.min(96, drag.nn0 + (p.n - drag.n0)));
+      if(nat !== x.at || nn !== x.n){ if(nn !== x.n) playNote(nn, 0.25); x.at = nat; x.n = nn; drag.moved = true; ph = nat; draw(); } }
+    else { const nd = Math.max(0.5, Math.min(4, drag.d0 + Math.round((p.b - drag.b0) * 2) / 2)); if(nd !== x.d){ x.d = nd; drag.moved = true; draw(); } } };
+  cv.onpointerup = e => { if(!drag) return; { const r = cv.getBoundingClientRect(); if(drag.mode === "move" && (e.clientY < r.top - 10 || e.clientY > r.bottom + 10)){ notes = JSON.parse(drag.before); undo.push(drag.before); redo = []; notes.splice(drag.i, 1); sel = -1; drag = null; return refresh(); } } if(drag.moved){ undo.push(drag.before); redo = []; const x = notes[drag.i]; notes = notes.filter(o => o === x || o.at !== x.at); notes.sort((a, b) => a.at - b.at); sel = notes.indexOf(x); } drag = null; refresh(); };
+  // ---- buttons ----
   const lenStep = (d, k) => { const i = LEN_STEPS.findIndex(v => v >= d); return LEN_STEPS[Math.max(0, Math.min(LEN_STEPS.length - 1, (i < 0 ? LEN_STEPS.length - 1 : i) + k))]; };
-  screenEl.querySelectorAll("#edbar button").forEach(b => b.onclick = () => { if(sel < 0) return; const x = items[sel], a = b.dataset.a;
-    if(a === "up" && x.n !== null) x.n = Math.min(96, x.n + 1);
-    if(a === "down" && x.n !== null) x.n = Math.max(24, x.n - 1);
-    if(a === "short") x.d = lenStep(x.d, -1);
-    if(a === "long") x.d = lenStep(x.d, 1);
-    if(a === "rest") x.n = x.n === null ? (items.slice(0, sel).reverse().find(y => y.n !== null)?.n ?? 60) : null;
-    if(a === "add"){ items.splice(sel + 1, 0, { n: x.n ?? 60, d: x.d }); sel++; }
-    if(a === "del"){ items.splice(sel, 1); sel = Math.min(sel, items.length - 1); if(!items.length){ items = null; $("#edit").hidden = true; return; } }
-    if((a === "up" || a === "down" || a === "add") && items[sel].n !== null) playNote(items[sel].n, 0.5);
-    redraw(); });
-  const stop = () => { on = false; m?.stop(); $("#recind").hidden = true; $("#recind").className = "recind"; $("#go").classList.remove("recording"); const now = ctx.currentTime; open.forEach(x => { x.d = now - t0 - x.t; }); open.clear(); $("#go").textContent = "Record again";
+  const act = a => { const x = notes[sel];
+    if(a === "undo"){ if(!undo.length) return; redo.push(snap()); notes = JSON.parse(undo.pop()); sel = -1; return refresh(); }
+    if(a === "redo"){ if(!redo.length) return; undo.push(snap()); notes = JSON.parse(redo.pop()); sel = -1; return refresh(); }
+    if(a === "play") return play ? stopPlay() : startPlay(ph, 1e9);
+    if(a === "bar"){ const bs = Math.floor((ph - pickup) / beats) * beats + pickup, b0 = Math.max(0, bs); return startPlay(b0, bs + beats); }
+    if(!x) return; push();
+    if(a === "up") x.n = Math.min(96, x.n + 1); if(a === "down") x.n = Math.max(24, x.n - 1);
+    if(a === "short") x.d = lenStep(x.d, -1); if(a === "long") x.d = lenStep(x.d, 1);
+    if(a === "left") x.at = Math.max(0, x.at - 0.5); if(a === "right") x.at += 0.5;
+    if(a === "del"){ notes.splice(sel, 1); sel = -1; }
+    if(["up", "down"].includes(a)) playNote(x.n, 0.4);
+    if(a !== "del"){ notes.sort((p, q) => p.at - q.at); sel = notes.indexOf(x); }
+    refresh(); };
+  screenEl.querySelectorAll("#edit [data-a]").forEach(b => b.onclick = () => act(b.dataset.a));
+  const keys = e => { if(!notes || $("#edit").hidden || e.target.closest?.("input")) return;
+    const k = e.key, ctl = e.ctrlKey || e.metaKey, map = ctl && (k === "z" || k === "Z") ? (e.shiftKey ? "redo" : "undo") : ctl && (k === "y" || k === "Y") ? "redo"
+      : sel >= 0 ? { Delete: "del", Backspace: "del", ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" }[k] : null;
+    if(map){ e.preventDefault(); e.stopImmediatePropagation(); act(map); } };
+  window.addEventListener("keydown", keys, true);
+  const setBpm = v => { if(on) return; v = Math.round(+v); if(!(v >= 40)) v = 40; bpm = Math.min(220, v); $("#bpmin").value = bpm;
+    screenEl.querySelectorAll("#tempo button").forEach(x => x.classList.toggle("on", +x.dataset.b === bpm)); if(notes) refresh(); };
+  screenEl.querySelectorAll("#tempo button").forEach(b => b.onclick = () => setBpm(b.dataset.b));
+  screenEl.querySelectorAll("#tsig button").forEach(b => b.onclick = () => { if(on) return; beats = +b.dataset.ts; if(pickup >= beats) pickup = pickup % beats;
+    screenEl.querySelectorAll("#tsig button").forEach(x => x.classList.toggle("on", x === b)); if(notes) refresh(); });
+  screenEl.querySelectorAll("[data-bd]").forEach(b => b.onclick = () => setBpm(bpm + +b.dataset.bd));
+  $("#bpmin").onchange = () => setBpm($("#bpmin").value);
+  $("#prwrap").addEventListener("scroll", () => { if(!play) draw(); });
+  const showEdit = () => { $("#edit").hidden = false; undo = []; redo = []; sel = -1; ph = 0; $("#prwrap").scrollLeft = 0; refresh(); };
+  // ---- recording ----
+  const stop = () => { on = false; m?.stop(); $("#recind").hidden = true; $("#recind").className = "recind"; $("#go").classList.remove("recording");
+    const now = ctx.currentTime; open.forEach(x => { x.d = now - t0 - x.t; }); open.clear(); $("#go").textContent = "Record again";
     if(rec.length < 4){ fb("bad", "Play at least 4 notes. Try again."); return; }
-    const made = toSong(rec, bpm); if(!made){ fb("bad", "Nothing recorded. Try again."); return; }
-    items = songItems(made.notes); pickup = made.pickup; sel = -1; redraw(); };
+    const made = toSong(rec, bpm, beats); if(!made){ fb("bad", "Nothing recorded. Try again."); return; }
+    notes = notesToAbs(made.notes); pickup = made.pickup; showEdit(); };
   $("#go").onclick = () => { if(on){ stop(); return; }
-    rec = []; open.clear(); on = true; t0 = 0; sel = -1; r?.stop(); $("#edit").hidden = true; $("#go").textContent = "Stop"; $("#go").classList.add("recording"); fb("", "");
-    const ri = $("#recind"); ri.hidden = false; ri.className = "recind wait"; ri.innerHTML = `<span class="cnt">4</span>Get ready`;
-    m = metro(bpm, { beats: 4, onBeat: (b, at) => { if(!on) return; if(b < 4) ri.innerHTML = `<span class="cnt">${4 - b}</span>Get ready`; if(b === 4){ t0 = at - 4 * spb(); ri.className = "recind live"; ri.innerHTML = `<span class="dot"></span>Recording`; fb("", "Play now. Press Stop when you're done."); } } }); };
-  let playing = 0; const hearLabel = on => { $("#hear").textContent = on ? "Stop" : "Hear it"; $("#hear").classList.toggle("stopping", on); };
-  const stopPlay = () => { if(!playing) return; clearTimeout(playing); playing = 0; r?.stop(); stopSounds(); redraw(); hearLabel(false); };
-  $("#hear").addEventListener("click", e => { if(playing){ e.stopImmediatePropagation(); stopPlay(); return; }
-    audio(); sel = -1; redraw(); r.play(); hearLabel(true);
-    const end = Math.max(...parseSong(itemsToNotes(items)).map(x => x.at + x.d)) * spb() * 1000 + 400; playing = setTimeout(() => { playing = 0; hearLabel(false); }, end); });
-  $("#save").onclick = () => { if(!items?.length) return; const p = load(); p.mySongs = p.mySongs || []; const sg = song();
-    const s = { id: ed ? ed.id : "my" + Date.now().toString(36), title: ($("#sname").value.trim() || `My song ${p.mySongs.length + 1}`).slice(0, 40), bpm, beats: 4, notes: sg.notes, pickup, key: sg.key, flat: sg.flat };
+    stopPlay(); rec = []; open.clear(); on = true; t0 = 0; sel = -1; $("#edit").hidden = true; $("#go").textContent = "Stop"; $("#go").classList.add("recording"); fb("", "");
+    const ri = $("#recind"); ri.hidden = false; ri.className = "recind wait"; ri.innerHTML = `<span class="cnt">${beats}</span>Get ready`;
+    m = metro(bpm, { beats, onBeat: (b, at) => { if(!on) return; if(b < beats) ri.innerHTML = `<span class="cnt">${beats - b}</span>Get ready`; if(b === beats){ t0 = at - beats * spb(); ri.className = "recind live"; ri.innerHTML = `<span class="dot"></span>Recording`; fb("", "Play now. Press Stop when you're done."); } } }); };
+  $("#save").onclick = () => { if(!notes?.length) return; stopPlay(); const p = load(); p.mySongs = p.mySongs || []; const nt = absToNotes(notes), k = guessKey(notes);
+    const s = { id: ed ? ed.id : "my" + Date.now().toString(36), title: ($("#sname").value.trim() || `My song ${p.mySongs.length + 1}`).slice(0, 40), bpm, beats, notes: nt, pickup, key: k.key, flat: k.flat };
     const i = p.mySongs.findIndex(x => x.id === s.id); if(i >= 0) p.mySongs[i] = s; else p.mySongs.push(s); save(p); const added = addMySong(s); startLesson("song:" + added.id); };
   this.onNote = (n, v) => {
-    if(!on){ if(items && sel >= 0){ items[sel].n = n; redraw(); } return; }
+    if(!on){ if(notes && sel >= 0 && !$("#edit").hidden){ push(); notes[sel].n = n; refresh(); } return; }
     if(!t0) return; const x = { n, v, t: ctx.currentTime - t0, d: spb() }; rec.push(x); open.set(n, x); };
   const off = n => { const x = open.get(n); if(x && on){ x.d = ctx.currentTime - t0 - x.t; open.delete(n); } }; releaseHooks.add(off);
-  if(items) redraw();
-  this.cleanup = () => { clearTimeout(playing); m?.stop(); r?.stop(); clearLater(); setHints([]); releaseHooks.delete(off); };
+  if(notes) showEdit();
+  this.cleanup = () => { stopPlay(); m?.stop(); clearLater(); setHints([]); releaseHooks.delete(off); window.removeEventListener("keydown", keys, true); };
 } }];
 function deleteMySong(id){ const p = load(); p.mySongs = (p.mySongs || []).filter(s => s.id !== id); if(p.songs) delete p.songs[id]; save(p);
   const i = SONGS.findIndex(s => s.id === id); if(i >= 0) SONGS.splice(i, 1); delete LESSONS["song:" + id]; }
