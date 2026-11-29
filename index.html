@@ -457,6 +457,7 @@ body.songpg .kbbar{display:none}
 .rhy .rn.held{background:linear-gradient(90deg,var(--c) var(--fill),var(--card) var(--fill))}
 .rleg{margin-top:8px}.rleg .dt{display:inline-block;width:12px;height:12px;border-radius:50%}.rleg .dt.g{background:var(--good)}.rleg .dt.y{background:var(--early)}.rleg .dt.l{background:var(--late)}.rleg .dt.b{background:var(--bad)}
 .rleg .fillk{display:inline-block;width:22px;height:12px;border:2px solid var(--good);border-radius:4px;background:linear-gradient(90deg,var(--good-tint) 55%,var(--card) 55%)}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
@@ -862,7 +863,7 @@ new MutationObserver(ms => { if(LANG === "en") return; for(const m of ms){ if(m.
 document.addEventListener("DOMContentLoaded", applyLang);
 applyLang();
 
-const APP_VERSION = "0.8.6"; // set by build.py from src/VERSION
+const APP_VERSION = "0.8.7"; // set by build.py from src/VERSION
 function h(html){ const hn = document.getElementById("hnav"); if(hn) hn.innerHTML = ""; screenEl.innerHTML = html; return screenEl; }
 // optional link on the right of the logo row (set after h())
 function headerNav(html){ const hn = document.getElementById("hnav"); hn.innerHTML = html; translateTree(hn); return hn; }
@@ -4303,8 +4304,8 @@ function showSettings(){
   headerNav(`<button class="allst" id="hm">‹ Home</button>`).querySelector("#hm").onclick = showHome;
   screenEl.querySelectorAll("[data-seg=theme] button").forEach(b => b.onclick = () => { try { localStorage.setItem(THEME_KEY, b.dataset.v); } catch(e){} applyTheme(b.dataset.v); showSettings(); });
   screenEl.querySelectorAll("[data-seg=lang] button").forEach(b => b.onclick = () => setLang(b.dataset.v));
-  $("#reset").onclick = () => { $("#conf").hidden = false; };
-  $("#no").onclick = () => { $("#conf").hidden = true; };
+  $("#reset").onclick = () => { $("#conf").hidden = false; $("#reset").closest(".setcard").hidden = true; };
+  $("#no").onclick = () => { $("#conf").hidden = true; $("#reset").closest(".setcard").hidden = false; };
   $("#yes").onclick = () => { const keep = load(); save({ welcomed: true, songClick: keep.songClick, songLights: keep.songLights }); showHome(); };
   pushNav({ v: "settings" });
 }
