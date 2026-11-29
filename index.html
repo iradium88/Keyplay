@@ -386,6 +386,14 @@ figure.hand figcaption{font-size:13px;font-weight:600;color:var(--ink2);margin-t
 .sbest{display:flex;flex-direction:column;align-items:center;font-size:11px;color:var(--muted);margin-left:auto;margin-right:6px;min-width:40px}
 .sbest b{font-size:18px;color:var(--good-dark)}
 .sbest.lt b{color:var(--coral-dark)}
+.dailycard{padding:16px 18px;margin-bottom:14px;border:2px solid var(--coral);cursor:pointer}
+.dailycard.donetoday{border-color:var(--line)}
+.dailycard .dtop{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+.dailycard .dtop b{font-size:20px}
+.dailycard .streak{text-align:center}.dailycard .streak b{display:block;font-size:28px;color:var(--coral-dark);line-height:1}.dailycard .streak span{font-size:12px;color:var(--muted)}
+.dailycard .btn{width:100%}
+.dlist{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:10px}
+.dlist .chip{background:var(--soft);border-radius:99px;padding:4px 12px;font-weight:700;font-size:14px}
 </style>
 </head>
 <body>
@@ -790,7 +798,7 @@ new MutationObserver(ms => { if(LANG === "en") return; for(const m of ms){ if(m.
 document.addEventListener("DOMContentLoaded", applyLang);
 applyLang();
 
-const APP_VERSION = "0.5.7"; // set by build.py from src/VERSION
+const APP_VERSION = "0.6.0"; // set by build.py from src/VERSION
 function h(html){ const hn = document.getElementById("hnav"); if(hn) hn.innerHTML = ""; screenEl.innerHTML = html; return screenEl; }
 // optional link on the right of the logo row (set after h())
 function headerNav(html){ const hn = document.getElementById("hnav"); hn.innerHTML = html; translateTree(hn); return hn; }
@@ -851,7 +859,8 @@ function wireFooter(){
   $("#back").onclick = () => idx === 0 ? exitLesson() : go(idx - 1);
   clearTimeout(idleT); if(n.classList.contains("locked")) armIdle(1500);
 }
-const enableNext = () => { const b = $("#next"); if(!b) return; if(b.classList.contains("locked")) b.classList.add("ready"); b.classList.remove("locked"); b.removeAttribute("aria-disabled"); const hm = $("#hintmsg"); if(hm) hm.classList.remove("show"); clearTimeout(idleT); clearNudge(); };
+let scrBad = false;
+const enableNext = () => { const b = $("#next"); if(!b) return; if(b.classList.contains("locked")){ b.classList.add("ready"); window.reviewMark?.(!scrBad); } b.classList.remove("locked"); b.removeAttribute("aria-disabled"); const hm = $("#hintmsg"); if(hm) hm.classList.remove("show"); clearTimeout(idleT); clearNudge(); };
 
 const L12 = [
   // intro
@@ -2201,13 +2210,13 @@ function go(i){
   if(i < 0 || i >= screens.length) return;
   current?.cleanup?.(); if(current) current.cleanup = null; if(current) current.onNote = null;
   clearLater?.(); keyEls.forEach((e, n) => { if(e.classList.contains("demo")){ e.classList.remove("demo"); noteOffSound(n); } e.classList.remove("got", "ok", "no"); });
-  idx = i; current = screens[i]; seedScreen(`${lessonId}.${i}`);
+  idx = i; current = screens[i]; scrBad = false; const lid = current.src || lessonId; seedScreen(current.src ? current.srcKey : `${lessonId}.${i}`);
   document.getElementById("bar").style.width = (i / (screens.length - 1) * 100) + "%";
-  document.getElementById("scrno").textContent = /^\d/.test(lessonId) ? `${lessonId}.${i + 1}` : lessonId.startsWith("song:") ? `S${SONGS.findIndex(x => "song:" + x.id === lessonId) + 1}.${i + 1}` : "";
+  document.getElementById("scrno").textContent = current.src ? `${current.srcKey}` : /^\d/.test(lessonId) ? `${lessonId}.${i + 1}` : lessonId.startsWith("song:") ? `S${SONGS.findIndex(x => "song:" + x.id === lessonId) + 1}.${i + 1}` : "";
   document.body.classList.toggle("keys", !!current.keys); document.body.classList.toggle("labels", !!current.labels && current.labels !== "pc"); document.body.classList.toggle("pckeys", current.labels === "pc"); document.body.classList.toggle("labels2", current.labels === "all");
   current.render(); window.scrollTo(0, 0); askUnlock();
   // from Stage 2 on, keep a playable piano on screen as a reference, unless the screen is about hands or is an intro/summary
-  document.body.classList.toggle("kbref", !current.keys && parseInt(lessonId) >= 2 && !current.noKb && !screenEl.querySelector(".handpic, .side-hand"));
+  document.body.classList.toggle("kbref", !current.keys && parseInt(lid) >= 2 && !current.noKb && !screenEl.querySelector(".handpic, .side-hand"));
   if(document.body.classList.contains("kbref") && current.labels === undefined) document.body.classList.add("labels");
   pushNav({ v: "lesson", id: lessonId, i });
 }
@@ -2368,7 +2377,7 @@ function keyAccNat(k, n){ const v = KEYSIG[k] || 0; const set = v > 0 ? SHARP_OR
 // ---- results per lesson ----
 const RES = {};
 function score(right, rounds){ const r = RES[lessonId] || (RES[lessonId] = { right: 0, rounds: 0 }); r.right += right; r.rounds += rounds; }
-const fb = (cls, msg) => { const f = $("#fb"); if(f){ f.className = "feedback " + cls; f.textContent = msg; } };
+const fb = (cls, msg) => { if(cls === "bad") scrBad = true; const f = $("#fb"); if(f){ f.className = "feedback " + cls; f.textContent = msg; } };
 
 // ---- hand pictures ----
 // Rendered in three.js from "Rigged hand" by Elena FF (sketchfab.com/3d-models/rigged-hand-eae97cc2a742413cb5338ab942b12c1e),
@@ -4075,6 +4084,66 @@ showHome = function(){
   $("#tosongs").onclick = showSongs; $("#toref").onclick = showRef;
 };
 
+// ---------- Daily practice: spaced review of task screens + streak ----------
+// Every task screen (Continue starts locked) is recorded when you finish it.
+// Mistake -> back to box 0, due tomorrow. Clean -> next box, due later (1, 3, 7, 14, 30, 60 days).
+const RV_GAP = [1, 3, 7, 14, 30, 60];
+const today = () => { const d = new Date(); return Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 864e5); };
+let dailyRes = null;
+window.reviewMark = ok => {
+  if(!current) return; const key = current.srcKey || (/^\d/.test(lessonId) ? `${lessonId}.${idx + 1}` : null);
+  const p = load(), t = today(); p.days = p.days || {}; p.days[t] = 1;
+  if(key){ p.rv = p.rv || {}; const r = p.rv[key] || { box: -1 };
+    if(!ok){ r.box = 0; r.due = t + 1; } else { r.box = Math.min(RV_GAP.length - 1, r.box + 1); r.due = t + RV_GAP[r.box]; }
+    p.rv[key] = r; }
+  save(p);
+  if(dailyRes && current.srcKey){ dailyRes[ok ? "ok" : "bad"]++; }
+};
+function streak(p = load()){ const d = p.days || {}, t = today(); let n = 0, k = d[t] ? t : t - 1; while(d[k]){ n++; k--; } return { n, today: !!d[t] }; }
+// resolve "4.2.5" -> { lesson: "4.2", i: 4 }
+const rvKey = k => { const m = k.match(/^(.*)\.(\d+)$/); return m && LESSONS[m[1]] && LESSONS[m[1]][+m[2] - 1] ? { lesson: m[1], i: +m[2] - 1 } : null; };
+function dailyPlan(p = load(), max = 6){
+  const t = today(), rv = p.rv || {};
+  const due = Object.entries(rv).filter(([k, r]) => r.due <= t && rvKey(k)).sort((a, b) => a[1].box - b[1].box || a[1].due - b[1].due).map(([k]) => k);
+  const pick = due.slice(0, max);
+  // warm-up top-up: playing screens from lessons you finished, ones never reviewed first, in a fixed order per day
+  if(pick.length < 3){
+    const pool = [];
+    COURSE.forEach(c => c.lessons.forEach(([id]) => { if(!p[id]?.done || !LESSONS[id]) return;
+      LESSONS[id].forEach((sc, i) => { const k = `${id}.${i + 1}`; if(sc.keys && !pick.includes(k) && !(rv[k] && rv[k].due > t)) pool.push(k); }); }));
+    pool.sort((a, b) => (rv[a] ? 1 : 0) - (rv[b] ? 1 : 0) || ((hashS(a + t) % 997) - (hashS(b + t) % 997)));
+    pick.push(...pool.slice(0, 3 - pick.length));
+  }
+  return { keys: pick, due: due.length };
+}
+const hashS = s => { let x = 0; for(const c of s) x = (x * 31 + c.charCodeAt(0)) >>> 0; return x; };
+function startDaily(){
+  const plan = dailyPlan(); dailyRes = { ok: 0, bad: 0 };
+  const scr = plan.keys.map(k => { const r = rvKey(k), o = Object.create(LESSONS[r.lesson][r.i]); o.src = r.lesson; o.srcKey = k; return o; });
+  scr.unshift({ noKb: true, render(){ h(`<div class="kicker">Daily practice</div><h1>Today: ${plan.keys.length} ${plan.keys.length === 1 ? "screen" : "screens"}</h1>
+      <p>${plan.due ? "Screens you had trouble with, and ones due for a refresh." : "A short warm-up from lessons you finished."}</p>
+      <div class="dlist">${plan.keys.map(k => `<span class="chip">${k}</span>`).join("")}</div>${footer("Start")}`); wireFooter(); } });
+  scr.push({ noKb: true, render(){ const p = load(), st = streak(p), nx = nextUp(p), left = dailyPlan(p).due;
+      h(`<div class="kicker">Daily practice</div><h1>Done for today</h1>
+      <div class="card stat"><div><b>${dailyRes.ok}</b>right first time</div><div><b>${dailyRes.bad}</b>to see again tomorrow</div><div><b>${st.n}</b>${st.n === 1 ? "day" : "days"} in a row</div></div>
+      ${left ? `<p class="muted" style="text-align:center">${left} more due. They'll come up next time.</p>` : ""}
+      <div class="footer"><button class="btn ghost" id="hm">Home</button>${nx ? `<button class="btn coral" id="nl">Next lesson: ${nx[0]}</button>` : ""}</div>`);
+      $("#hm").onclick = showHome; if(nx) $("#nl").onclick = () => startLesson(nx[0]); } });
+  LESSONS.daily = scr; startLesson("daily");
+}
+const _showHomeD = showHome;
+showHome = function(){
+  _showHomeD();
+  const p = load(), plan = dailyPlan(p), st = streak(p);
+  if(!Object.keys(p).some(k => /^\d/.test(k) && p[k]?.done)) return; // nothing learned yet: no daily card
+  const d = document.createElement("div"); d.className = "card dailycard" + (st.today ? " donetoday" : ""); d.id = "daily";
+  d.innerHTML = `<div class="dtop"><div><div class="kicker">Daily practice</div><b>${st.today && !plan.due ? "Done for today" : plan.due ? `${plan.due} to review` : "Warm-up"}</b></div>
+    <div class="streak"><b>${st.n}</b><span>${st.n === 1 ? "day" : "days"} in a row</span></div></div>
+    <button class="btn ${st.today && !plan.due ? "ghost" : "coral"}">${st.today && !plan.due ? "Practice more" : "Start"}</button>`;
+  const anchor = screenEl.querySelector(".contcard") || screenEl.querySelector(".stages"); anchor.parentNode.insertBefore(d, anchor);
+  translateTree?.(d); d.onclick = startDaily;
+};
+
 Object.keys(NEWL).forEach(k => { LESSONS[k] = NEWL[k]; READY.add(k); });
 function view(v){ current?.cleanup?.(); if(current){ current.cleanup = null; current.onNote = null; } current = null; setHints([]); document.body.className = "v-" + v; window.scrollTo(0, 0); }
 function showWelcome(){
@@ -4107,7 +4176,7 @@ function showPath(){
   pushNav({ v: "path" });
 }
 function startLesson(id = "1.1"){ lessonId = id; screens = LESSONS[id]; document.body.className = "v-lesson"; go(0); }
-function exitLesson(){ lessonId.startsWith("song:") ? showSongs() : lessonId === "ref" ? showHome() : showPath(); }
+function exitLesson(){ lessonId.startsWith("song:") ? showSongs() : lessonId === "ref" || lessonId === "daily" ? showHome() : showPath(); }
 document.getElementById("close").onclick = () => exitLesson();
 document.getElementById("home").onclick = () => load().welcomed ? showHome() : showWelcome();
 document.addEventListener("pointerdown", () => audio(), { once: true });
