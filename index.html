@@ -524,6 +524,7 @@ body.v-lesson #go.recording::before{-webkit-mask:none;mask:none;width:12px;heigh
 .bpmset input{width:64px;text-align:center;font:inherit;font-weight:700;padding:6px;border:2px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
 .bpmset button{width:34px;height:34px;border-radius:50%;border:2px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:18px;font-weight:700;cursor:pointer}
 .lenrow{margin-top:8px;flex-wrap:wrap}.lenrow .seg button{padding:6px 10px}
+.sgt.paused[data-st=run] .setrow{display:flex}
 </style>
 </head>
 <body>
@@ -931,7 +932,7 @@ new MutationObserver(ms => { if(LANG === "en") return; for(const m of ms){ if(m.
 document.addEventListener("DOMContentLoaded", applyLang);
 applyLang();
 
-const APP_VERSION = "0.8.26"; // set by build.py from src/VERSION
+const APP_VERSION = "0.8.27"; // set by build.py from src/VERSION
 function h(html){ const hn = document.getElementById("hnav"); if(hn) hn.innerHTML = ""; screenEl.innerHTML = html; return screenEl; }
 // optional link on the right of the logo row (set after h())
 function headerNav(html){ const hn = document.getElementById("hnav"); hn.innerHTML = html; translateTree(hn); return hn; }
@@ -4107,7 +4108,7 @@ S.songTimed = (s, o) => ({ keys: true, render(){
       <span class="spd"><button class="spbtn" id="slower" aria-label="Slower">−</button><b id="spd">${Math.round(speed * 100)}%</b><button class="spbtn" id="faster" aria-label="Faster">+</button></span></div>
     <div class="sg-done scorecard" id="scorecard"></div><div class="feedback sg-done" id="fb"></div>
     <div class="sg-ready bestl" id="bestl"></div></div>${songNext()}`); wireNext(); wireSteps();
-  const setSt = st => { $("#sgt").dataset.st = st; document.body.classList.toggle("songrun", st === "run"); document.body.classList.toggle("songdone", st === "done"); };
+  const setSt = st => { $("#sgt").dataset.st = st; if(st !== "run") $("#sgt").classList.remove("paused"); document.body.classList.toggle("songrun", st === "run"); document.body.classList.toggle("songdone", st === "done"); };
   document.body.classList.add("songplay");
   const chip = () => {};
   let sh = songOct(s.id); fitKeys(lo + sh, hi + sh);
@@ -4152,7 +4153,8 @@ S.songTimed = (s, o) => ({ keys: true, render(){
   const showBest = () => { const sc = load().songs?.[s.id]?.score?.[lights ? "l" : "f"]; $("#bestl").innerHTML = `Best ${lights ? "with highlighted keys" : "without highlights"}: ${sc === undefined ? "none yet" : `<b>${sc}</b> / 100`}`; };
   showBest();
   draw();
-  const step = d => { if(run) return; const i = SPEEDS.findIndex(v => Math.abs(v - speed) < 0.01); setSpeed(SPEEDS[Math.max(0, Math.min(SPEEDS.length - 1, (i < 0 ? 5 : i) + d))]); };
+  const step = d => { if(run && !run.paused) $("#pause").click(); // change speed: pauses first, then Resume plays at the new speed
+     const i = SPEEDS.findIndex(v => Math.abs(v - speed) < 0.01); setSpeed(SPEEDS[Math.max(0, Math.min(SPEEDS.length - 1, (i < 0 ? 5 : i) + d))]); };
   const clickOn = () => load().songClick !== false;
   const showClk = () => { const on = clickOn(), b = $("#clk"); b.title = on ? "Metronome on (M)" : "Metronome off (M)"; b.setAttribute("aria-label", b.title); b.setAttribute("aria-pressed", on); b.classList.toggle("off", !on); chip(); };
   $("#clk").onclick = () => { const p = load(); p.songClick = !clickOn(); save(p); showClk(); }; showClk();
@@ -4167,10 +4169,10 @@ S.songTimed = (s, o) => ({ keys: true, render(){
   $("#restart").onclick = () => $("#go").click();
   $("#pause").onclick = () => { if(!run) return;
     if(!run.paused){ const bp = (ctx.currentTime - run.start) / spb; if(bp < 0) return $("#restart").click();
-      cancelAnimationFrame(raf); m?.stop(); clearLater(); run.paused = true; run.pb = bp; screenEl.querySelector(".cdin")?.remove(); $("#pause").textContent = "Resume"; draw(); return; }
+      cancelAnimationFrame(raf); m?.stop(); clearLater(); run.paused = true; run.pb = bp; screenEl.querySelector(".cdin")?.remove(); $("#pause").textContent = "Resume"; $("#sgt").classList.add("paused"); draw(); return; }
     // resume from the start of the current bar, after a count-in
     const pu = s.pickup || 0; let rb = Math.floor((run.pb - pu) / bb) * bb + pu, ci = bb === 3 ? 6 : 4; if(rb < 0){ rb = 0; ci = countIn(s); }
-    run.paused = false; $("#pause").textContent = "Pause";
+    run.paused = false; $("#pause").textContent = "Pause"; $("#sgt").classList.remove("paused");
     m = metro(bpm, { beats: bb, total: ci + Math.ceil(endBeat - rb) + 1, silent: b => b >= ci && !clickOn() }); run.start = m.t0 + ci * spb - rb * spb;
     countBadge(m.t0 + ci * spb, ci, spb, screenEl.querySelector(".rollwrap")); draw(); };
   this.onNote = n => { if(!run || run.paused) return; const t = ctx.currentTime, played = n;
