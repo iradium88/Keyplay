@@ -525,6 +525,9 @@ body.v-lesson #go.recording::before{-webkit-mask:none;mask:none;width:12px;heigh
 .bpmset button{width:34px;height:34px;border-radius:50%;border:2px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:18px;font-weight:700;cursor:pointer}
 .lenrow{margin-top:8px;flex-wrap:wrap}.lenrow .seg button{padding:6px 10px}
 .sgt.paused[data-st=run] .setrow{display:flex}
+.myacts{display:flex;gap:8px;margin-top:6px}
+.myacts .myedit,.myacts .mydel{position:static;transform:none;border:1.5px solid var(--line);background:var(--card);color:var(--ink2);font:inherit;font-size:12px;font-weight:700;cursor:pointer;padding:2px 10px;border-radius:99px}
+.myacts .mydel.sure{background:var(--bad);border-color:var(--bad);color:#fff}
 </style>
 </head>
 <body>
@@ -932,7 +935,7 @@ new MutationObserver(ms => { if(LANG === "en") return; for(const m of ms){ if(m.
 document.addEventListener("DOMContentLoaded", applyLang);
 applyLang();
 
-const APP_VERSION = "0.8.27"; // set by build.py from src/VERSION
+const APP_VERSION = "0.8.28"; // set by build.py from src/VERSION
 function h(html){ const hn = document.getElementById("hnav"); if(hn) hn.innerHTML = ""; screenEl.innerHTML = html; return screenEl; }
 // optional link on the right of the logo row (set after h())
 function headerNav(html){ const hn = document.getElementById("hnav"); hn.innerHTML = html; translateTree(hn); return hn; }
@@ -4535,9 +4538,11 @@ showSongs = function(){
   _showSongsM();
   let g = [...screenEl.querySelectorAll(".stages")].find(x => x.querySelector("h2")?.textContent === SONG_LEVELS[4]);
   if(!g){ g = document.createElement("div"); g.className = "stages"; g.innerHTML = `<h2>${SONG_LEVELS[4]}</h2>`; screenEl.appendChild(g); }
-  g.querySelectorAll("[data-song]").forEach(c => { const x = document.createElement("button"); x.className = "mydel"; x.setAttribute("aria-label", "Delete"); x.title = "Delete"; x.textContent = "×";
-    x.onclick = e => { e.stopPropagation(); if(x.classList.contains("sure")){ deleteMySong(c.dataset.song); showSongs(); } else { x.classList.add("sure"); x.textContent = "Delete?"; } }; c.appendChild(x);
-    const e = document.createElement("button"); e.className = "myedit"; e.setAttribute("aria-label", "Edit"); e.title = "Edit"; e.textContent = "Edit"; e.onclick = ev => { ev.stopPropagation(); editMySong(c.dataset.song); }; c.appendChild(e); });
+  g.querySelectorAll("[data-song]").forEach(c => { const row = document.createElement("span"); row.className = "myacts";
+    const e = document.createElement("button"); e.className = "myedit"; e.textContent = "Edit"; e.onclick = ev => { ev.stopPropagation(); editMySong(c.dataset.song); };
+    const x = document.createElement("button"); x.className = "mydel"; x.textContent = "Delete";
+    x.onclick = ev => { ev.stopPropagation(); if(x.classList.contains("sure")){ deleteMySong(c.dataset.song); showSongs(); } else { x.classList.add("sure"); x.textContent = "Delete for good?"; } };
+    row.append(e, x); (c.querySelector(".sinfo") || c).appendChild(row); });
   const a = document.createElement("div"); a.className = "card stagecard open addcard"; a.innerHTML = `<span class="n">+</span><span class="sinfo"><b>Add a song</b><span>Play any melody once and practise it here</span></span>`;
   a.onclick = () => startLesson("addsong"); g.appendChild(a); translateTree?.(g);
 };
