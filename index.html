@@ -331,6 +331,16 @@ figure.hand figcaption{font-size:13px;font-weight:600;color:var(--ink2);margin-t
 .cdbig{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%) scale(.9);min-width:96px;height:96px;line-height:96px;padding:0 14px;border-radius:48px;background:var(--card);box-shadow:0 0 0 4px var(--coral),0 10px 30px rgba(0,0,0,.15);text-align:center;font-size:52px;font-weight:800;color:var(--coral);opacity:0;pointer-events:none;z-index:50;transition:opacity .12s,transform .12s}
 .cdbig.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
 .duo{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}.duo svg{margin:0 auto}
+/* song sheet */
+.songstat{display:flex;justify-content:center;gap:16px;font-size:14px;font-weight:700;color:var(--ink2);margin:2px 0 8px}
+.songstat #sp{color:#0E5A38}.songstat #se{color:var(--bad)}
+.sheet{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-height:148px;overflow-y:auto;padding:6px;border:2px solid var(--line);border-radius:16px;background:var(--card);scroll-behavior:smooth;position:relative}
+.snote{position:relative;min-width:34px;padding:6px 8px;text-align:center;border-radius:10px;font-weight:700;font-size:16px;color:#9A9AAE;background:var(--soft);transition:all .15s}
+.snote.done{background:#E9F8F0;color:#0E5A38}
+.snote.cur{background:var(--coral);color:#fff;transform:scale(1.12);box-shadow:0 3px 0 #C2462A}
+.snote.err::after{content:"";position:absolute;top:-3px;right:-3px;width:9px;height:9px;border-radius:50%;background:var(--bad);border:2px solid var(--card)}
+.lastplay{text-align:center;font-size:15px;color:var(--ink2);margin-top:10px;min-height:22px}
+.lastplay.ok{color:#0E5A38;font-weight:700}.lastplay.no{color:var(--bad);font-weight:700}
 </style>
 </head>
 <body>
@@ -718,7 +728,7 @@ new MutationObserver(ms => { if(LANG === "en") return; for(const m of ms){ if(m.
 document.addEventListener("DOMContentLoaded", applyLang);
 applyLang();
 
-const APP_VERSION = "0.4.0"; // set by build.py from src/VERSION
+const APP_VERSION = "0.4.1"; // set by build.py from src/VERSION
 function h(html){ const hn = document.getElementById("hnav"); if(hn) hn.innerHTML = ""; screenEl.innerHTML = html; return screenEl; }
 // optional link on the right of the logo row (set after h())
 function headerNav(html){ const hn = document.getElementById("hnav"); hn.innerHTML = html; translateTree(hn); return hn; }
@@ -776,7 +786,7 @@ function wireFooter(){
     }
     go(idx + 1);
   };
-  $("#back").onclick = () => idx === 0 ? showPath() : go(idx - 1);
+  $("#back").onclick = () => idx === 0 ? exitLesson() : go(idx - 1);
   clearTimeout(idleT); if(n.classList.contains("locked")) armIdle(1500);
 }
 const enableNext = () => { const b = $("#next"); if(!b) return; if(b.classList.contains("locked")) b.classList.add("ready"); b.classList.remove("locked"); b.removeAttribute("aria-disabled"); const hm = $("#hintmsg"); if(hm) hm.classList.remove("show"); clearTimeout(idleT); clearNudge(); };
@@ -2128,6 +2138,7 @@ let screens = L12, lessonId = "1.2";
 function go(i){
   if(i < 0 || i >= screens.length) return;
   current?.cleanup?.(); if(current) current.cleanup = null; if(current) current.onNote = null;
+  clearLater?.(); keyEls.forEach((e, n) => { if(e.classList.contains("demo")){ e.classList.remove("demo"); noteOffSound(n); } e.classList.remove("got", "ok", "no"); });
   idx = i; current = screens[i]; seedScreen(`${lessonId}.${i}`);
   document.getElementById("bar").style.width = (i / (screens.length - 1) * 100) + "%";
   document.getElementById("scrno").textContent = /^\d/.test(lessonId) ? `${lessonId}.${i + 1}` : "";
@@ -3722,32 +3733,37 @@ let songDemoStop = 0;
 function playSong(s){ clearLater(); const sq = songSeq(s); return playSeq(sq.map(x => ({ n: x.n, at: x.at, d: x.d })), s.bpm); }
 
 // one play-through. mode "lit": next key lights up. mode "names": names only, it lights after 2 misses.
+// one play-through. mode "lit": next key lights up. mode "names": names only, it lights after 2 misses.
+// The whole song is shown as a sheet: green = played, coral = now, grey = still to play, red dot = a mistake there.
 S.song = (s, mode) => ({ keys: true, labels: mode === "lit", render(){
-  const sq = songSeq(s), N = sq.length, ns = sq.map(x => x.n); let k = 0, miss = 0, errs = 0;
-  h(`<div class="kicker">${SONG_LEVELS[s.level]} · ${mode === "lit" ? "Step 1 of 2" : "Step 2 of 2"}</div><h1>${s.title}</h1>
-    <p>${mode === "lit" ? "Play the lit key. The song waits for you." : "No lights now. Follow the names."}</p>
-    <div class="songwin" id="win"></div>
-    <div class="sbar songbar"><div id="songpb" style="width:0%"></div></div>
-    <div class="row" style="justify-content:center;gap:10px;margin-top:12px"><button class="btn ghost" id="hear">Hear it</button><button class="btn ghost" id="restart">Start over</button></div>
+  const sq = songSeq(s), N = sq.length, ns = sq.map(x => x.n); let k = 0, miss = 0, errs = 0; const errAt = new Set();
+  h(`<div class="kicker">${SONG_LEVELS[s.level]} · ${mode === "lit" ? "Step 1 of 2: with lights" : "Step 2 of 2: names only"}</div><h1>${s.title}</h1>
+    <div class="songstat"><span id="sp">0 played</span><span id="sl">${N} left</span><span id="se">0 mistakes</span></div>
+    <div class="sheet" id="sheet">${ns.map((n, i) => `<span class="snote" data-i="${i}">${nm(n, songFlat(s))}</span>`).join("")}</div>
+    <div class="lastplay" id="lp">${mode === "lit" ? "Play the lit key. The song waits for you." : "Play the coral note. It lights up after 2 misses."}</div>
+    <div class="row" style="justify-content:center;gap:10px;margin-top:10px"><button class="btn ghost" id="hear">Hear it</button><button class="btn ghost" id="restart">Start over</button></div>
     <div class="feedback" id="fb"></div>${footer("Continue", false)}`); wireFooter();
   fitKeys(Math.min(...ns), Math.max(...ns));
-  const flat = ns.some(n => [1, 3, 6, 8, 10].includes(pc(n))) && s.id !== "elise" && s.id !== "greens" && s.id !== "minuet";
+  const cells = [...screenEl.querySelectorAll(".snote")];
   const show = () => {
-    const from = Math.max(0, Math.min(k - 2, N - 9)), to = Math.min(N, from + 9);
-    $("#win").innerHTML = ns.slice(from, to).map((n, j) => { const i = from + j; return `<span class="tok ${i === k ? "cur" : i < k ? "done" : ""}">${nm(n, flat)}</span>`; }).join("");
-    $("#songpb").style.width = Math.round(k / N * 100) + "%";
+    cells.forEach((c, i) => { c.className = "snote" + (i < k ? " done" : i === k ? " cur" : "") + (errAt.has(i) ? " err" : ""); });
+    const cur = cells[Math.min(k, N - 1)], sh = $("#sheet"); if(cur) sh.scrollTop = Math.max(0, cur.offsetTop - sh.offsetTop - 44);
+    $("#sp").textContent = `${k} played`; $("#sl").textContent = `${N - k} left`; $("#se").textContent = `${errs} ${errs === 1 ? "mistake" : "mistakes"}`;
     setHints(k < N && (mode === "lit" || miss >= 2) ? [ns[k]] : []);
   };
+  const reset = () => { clearLater(); k = 0; miss = 0; errs = 0; errAt.clear(); fb("", ""); $("#lp").className = "lastplay"; show(); };
   show();
   $("#hear").onclick = () => { clearLater(); playSong(s); };
-  $("#restart").onclick = () => { clearLater(); k = 0; miss = 0; errs = 0; fb("", ""); show(); };
+  $("#restart").onclick = reset;
   this.onNote = n => { if(k >= N) return;
-    if(n === ns[k]){ k++; miss = 0; fb("", ""); show();
-      if(k >= N){ setHints([]); saveSong(s.id, errs); fb("good", errs === 0 ? "Perfect, no mistakes!" : `Done! ${errs} ${errs === 1 ? "mistake" : "mistakes"}.`); enableNext(); } }
-    else { flash(n, "no"); miss++; errs++; fb("bad", miss >= 2 && mode !== "lit" ? "It's the lit key." : "Not that one."); if(miss === 2) show(); } };
+    const lp = $("#lp");
+    if(n === ns[k]){ lp.className = "lastplay ok"; lp.textContent = `You played ${nm(n, songFlat(s))} ✓`; k++; miss = 0; fb("", ""); show();
+      if(k >= N){ setHints([]); saveSong(s.id, errs); lp.className = "lastplay"; lp.textContent = ""; fb("good", errs === 0 ? "Perfect, no mistakes!" : `Done! ${errs} ${errs === 1 ? "mistake" : "mistakes"}. The red dots show where.`); enableNext(); } }
+    else { flash(n, "no"); miss++; errs++; errAt.add(k); lp.className = "lastplay no"; lp.textContent = `You played ${nm(n, songFlat(s))}. Next is ${nm(ns[k], songFlat(s))}.`; show(); } };
   this.cleanup = () => { setHints([]); clearLater(); };
   this.auto = () => { if(k < N){ press(ns[k]); release(ns[k]); } };
 } });
+const songFlat = s => !["elise", "greens", "minuet"].includes(s.id);
 const songScreens = s => [
   { render(){ h(`<div class="kicker">Song · ${SONG_LEVELS[s.level]}</div><h1>${s.title}</h1><p>Listen first. Then play it in two steps.</p>
       <div class="row" style="justify-content:center;margin-top:8px"><button class="btn ghost" id="hear">Hear it</button></div>${footer("Start")}`); wireFooter();
@@ -3756,8 +3772,9 @@ const songScreens = s => [
   S.song(s, "names"),
   { noKb: true, render(){ const b = songBest(s.id); const i = SONGS.indexOf(s), nx = SONGS[i + 1];
       h(`<div class="kicker">Song complete</div><h1>You played ${s.title}</h1>${b ? `<div class="card stat"><div><b>${b.best}</b>fewest mistakes</div></div>` : ""}
+      <div class="row" style="justify-content:center;margin-top:8px"><button class="btn ghost" id="list">All songs</button></div>
       <div class="footer"><button class="btn ghost" id="again">Again</button><button class="btn coral" id="next">${nx ? "Next song" : "All songs"}</button></div>`);
-      $("#again").onclick = () => go(1); $("#next").onclick = () => nx ? startLesson("song:" + nx.id) : showSongs(); } },
+      $("#list").onclick = showSongs; $("#again").onclick = () => go(1); $("#next").onclick = () => nx ? startLesson("song:" + nx.id) : showSongs(); } },
 ];
 SONGS.forEach(s => { LESSONS["song:" + s.id] = songScreens(s); });
 
@@ -3891,7 +3908,8 @@ function showPath(){
   pushNav({ v: "path" });
 }
 function startLesson(id = "1.1"){ lessonId = id; screens = LESSONS[id]; document.body.className = "v-lesson"; go(0); }
-document.getElementById("close").onclick = () => lessonId.startsWith("song:") ? showSongs() : lessonId === "ref" ? showHome() : showPath();
+function exitLesson(){ lessonId.startsWith("song:") ? showSongs() : lessonId === "ref" ? showHome() : showPath(); }
+document.getElementById("close").onclick = () => exitLesson();
 document.getElementById("home").onclick = () => load().welcomed ? showHome() : showWelcome();
 document.addEventListener("pointerdown", () => audio(), { once: true });
 buildKeyboard();
