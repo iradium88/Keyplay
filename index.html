@@ -913,7 +913,7 @@ new MutationObserver(ms => { if(LANG === "en") return; for(const m of ms){ if(m.
 document.addEventListener("DOMContentLoaded", applyLang);
 applyLang();
 
-const APP_VERSION = "0.8.15"; // set by build.py from src/VERSION
+const APP_VERSION = "0.8.16"; // set by build.py from src/VERSION
 function h(html){ const hn = document.getElementById("hnav"); if(hn) hn.innerHTML = ""; screenEl.innerHTML = html; return screenEl; }
 // optional link on the right of the logo row (set after h())
 function headerNav(html){ const hn = document.getElementById("hnav"); hn.innerHTML = html; translateTree(hn); return hn; }
@@ -4331,7 +4331,7 @@ function toSong(rec, bpm){
   if(!ev.length) return null;
   const first = Math.max(0, ev[0].at), inBar = first % 4, pickup = inBar ? 4 - inBar : 0;
   ev.forEach(x => x.at -= first);
-  ev.forEach((x, i) => { const nx = ev[i + 1]; if(nx){ const gap = nx.at - x.at; x.d = gap - x.d <= 0.5 ? gap : Math.min(x.d, gap); } }); // short gaps = legato
+  ev.forEach((x, i) => { const nx = ev[i + 1]; x.d = nx ? Math.min(4, nx.at - x.at) : Math.min(4, Math.max(1, x.d)); }); // length = time to the next press, not how long the key was held (rest only after 4+ beats)
   const toks = []; let t = 0;
   ev.forEach(x => { if(x.at > t) durTokens(x.at - t).forEach(d => toks.push("r" + d));
     const ds = durTokens(x.d), name = NOTE_LETTERS[pc(x.n)] + (Math.floor(x.n / 12) - 1);
