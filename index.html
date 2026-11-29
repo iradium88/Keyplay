@@ -451,6 +451,7 @@ body.songpg .kbbar{display:none}
 .seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px color-mix(in srgb,var(--shadow) 15%,transparent)}
 .btn.danger{background:var(--bad);color:#fff}
 .seg button.on{background:var(--ink);color:var(--paper)}
+.rhy .rn.early{background:color-mix(in srgb,var(--early) 25%,var(--card));border-color:var(--early)}.rhy .rn.late{background:color-mix(in srgb,var(--late) 22%,var(--card));border-color:var(--late)}
 </style>
 </head>
 <body>
@@ -856,7 +857,7 @@ new MutationObserver(ms => { if(LANG === "en") return; for(const m of ms){ if(m.
 document.addEventListener("DOMContentLoaded", applyLang);
 applyLang();
 
-const APP_VERSION = "0.8.1"; // set by build.py from src/VERSION
+const APP_VERSION = "0.8.2"; // set by build.py from src/VERSION
 function h(html){ const hn = document.getElementById("hnav"); if(hn) hn.innerHTML = ""; screenEl.innerHTML = html; return screenEl; }
 // optional link on the right of the logo row (set after h())
 function headerNav(html){ const hn = document.getElementById("hnav"); hn.innerHTML = html; translateTree(hn); return hn; }
@@ -2373,6 +2374,9 @@ const stopMetros = () => [...metros].forEach(m => m.stop());
 const later = [];
 function after(ms, fn){ const t = setTimeout(fn, ms); later.push(t); return t; }
 const clearLater = () => { later.forEach(clearTimeout); later.length = 0; };
+// starting a sound stops every other sound: timers, held notes, metronomes, tones
+function stopSounds(){ clearLater(); try { tAllOff(); } catch(e){} metros.forEach(m => m.stop()); [...voices.keys()].forEach(n => noteOffSound(n, true)); keyEls.forEach(e => e.classList.remove("demo")); }
+screenEl.addEventListener("click", e => { if(e.target.closest("[data-li], #hear, #ls")) stopSounds(); }, true);
 // play a list of notes [{n|ns, at (beats), d (beats)}] at bpm, from the audio clock
 function playSeq(items, bpm = 90, vel = 0.7){
   const spb = 60 / bpm;
@@ -2636,7 +2640,7 @@ S.rhythm = o => ({ keys: true, labels: o.labels, render(){
   const anim = (start) => { const ph = $("#ph"); const spb = 60 / bpm; const loop = () => { const x = (ctx.currentTime - start) / spb / total; if(ph){ ph.style.left = Math.max(0, Math.min(1, x)) * 100 + "%"; ph.style.opacity = x >= 0 && x <= 1 ? 1 : 0; } if(x <= 1.05) raf = requestAnimationFrame(loop); }; loop(); };
   $("#hear").onclick = () => { stop(); clearLater(); const spb = 60 / bpm; m = metro(bpm, { beats, total: beats + total });
     const start = m.t0 + beats * spb; after((start - ctx.currentTime) * 1000, () => playSeq(ons.map(x => ({ n: K, at: x.at, d: o.holds ? x.d : Math.min(0.5, x.d) })), bpm)); anim(start); };
-  $("#go").onclick = () => { stop(); clearLater(); presses = []; blocks().forEach(b => b.className = "rn"); fb("", "");
+  $("#go").onclick = () => { stop(); clearLater(); presses = []; live.clear(); blocks().forEach(b => b.className = "rn"); fb("", "");
     const spb = 60 / bpm; m = metro(bpm, { beats, total: beats + total + 1 }); const start = m.t0 + beats * spb; run = { start, spb }; anim(start);
     countBadge(start, beats, spb, $("#cdslot")); after((start - ctx.currentTime) * 1000, () => fb("", ""));
     after((start + (total + 0.6) * spb - ctx.currentTime) * 1000, finish); };
@@ -2645,14 +2649,21 @@ S.rhythm = o => ({ keys: true, labels: o.labels, render(){
       presses.forEach((p, j) => { if(used.has(j)) return; const d = Math.abs(p.t - want); if(d < bd){ bd = d; best = j; } });
       const ok = best >= 0 && bd < Math.min(0.17, spb * 0.4); const b = blocks()[i];
       if(ok){ used.add(best); hit++; let good = true; if(o.holds){ const len = (presses[best].off || presses[best].t + 0.05) - presses[best].t; good = len > x.d * spb * 0.6 && len < x.d * spb + 0.35; if(good) holdOk++; }
-        b && (b.className = "rn " + (good ? "hit" : "short")); } else b && (b.className = "rn miss"); });
+        const dd = presses[best].t - want; b && (b.className = "rn " + (!good ? "short" : Math.abs(dd) < 0.07 ? "hit" : dd < 0 ? "early" : "late")); } else b && (b.className = "rn miss"); });
     const extra = presses.length - used.size; stop(); $("#rhy")?.classList.remove("hid");
     const pass = hit / ons.length >= 0.75 && extra <= Math.max(1, ons.length / 4) && (!o.holds || holdOk / ons.length >= 0.6);
     if(pass){ fb("good", o.holds ? `${hit} of ${ons.length} on time, ${holdOk} held right.` : `${hit} of ${ons.length} on time.`); score(1, 1); enableNext(); $("#go").textContent = "Again"; }
     else fb("bad", hit < ons.length * 0.75 ? `${hit} of ${ons.length} on time. Try again.` : extra > 0 ? "Some extra presses. Try again." : "Hold each note for its full length. Try again.");
     $("#go").textContent = "Try again"; if(pass) $("#go").textContent = "Again";
   };
-  this.onNote = n => { if(!run) return; presses.push({ t: ctx.currentTime, n }); };
+  // live feedback on every press: color the block and say on time / early / late
+  const live = new Set();
+  this.onNote = n => { if(!run) return; const t = ctx.currentTime; presses.push({ t, n }); const { start, spb } = run; if(t < start - spb * 0.5) return;
+    let bi = -1, bd = 9; ons.forEach((x, i) => { if(live.has(i)) return; const d = t - (start + x.at * spb); if(Math.abs(d) < Math.abs(bd)){ bd = d; bi = i; } });
+    const win = Math.min(0.17, spb * 0.4);
+    if(bi < 0 || Math.abs(bd) >= win){ flash(n, "no"); fb("bad", "Extra press"); return; }
+    live.add(bi); const kind = Math.abs(bd) < 0.07 ? "hit" : bd < 0 ? "early" : "late"; const b = blocks()[bi]; if(b) b.className = "rn " + kind;
+    flash(n, kind === "hit" ? "ok" : "no"); fb(kind === "hit" ? "good" : "bad", kind === "hit" ? "On time" : kind === "early" ? "A bit early" : "A bit late"); };
   const offH = n => { if(!run) return; for(let i = presses.length - 1; i >= 0; i--) if(presses[i].n === n && !presses[i].off){ presses[i].off = ctx.currentTime; break; } };
   releaseHooks.add(offH);
   this.auto = () => { $("#go").click(); const { start, spb } = run; ons.forEach(x => { after((start + x.at * spb - ctx.currentTime) * 1000, () => press(K)); after((start + (x.at + x.d * 0.85) * spb - ctx.currentTime) * 1000, () => release(K)); }); };
