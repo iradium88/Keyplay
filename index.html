@@ -7,7 +7,7 @@
 <style>
 /* ===== THEME: every color lives here. Change a base color and all its shades follow. ===== */
 :root{
-  --coral:#FF6A3D; --good:#20A66A; --bad:#E5484D; --warn:#FFB020;
+  --coral:#FF6A3D; --good:#20A66A; --bad:#E5484D; --warn:#FFB020; --early:#FFB020; --late:#7B61FF;
   --ink:#14142B; --ink2:#5C5C70; --muted:#A9A9B8; --paper:#FFFFFF; --card:#FFFFFF; --line:#E6E6EC; --soft:#F5F5F7;
   --key:#FFFFFF; --keyline:#D5D5DE; --keyshade:#EFEFF4; --blackkey:#14142B; --blackshade:#2E2E4A; --shadow:#000000;
 }
@@ -333,12 +333,10 @@ figure.hand figcaption{font-size:13px;font-weight:600;color:var(--ink2);margin-t
 .refout b{font-size:24px}
 .ivgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ivgrid .iv{text-align:left;padding:10px 12px;font-size:15px}.ivgrid .iv b{display:inline-block;min-width:24px;color:var(--coral)}
 .terms{display:flex;flex-direction:column;gap:6px}.term{display:grid;grid-template-columns:90px 1fr;gap:10px;padding:8px 12px;background:var(--card);border:1.5px solid var(--line);border-radius:12px;font-size:15px}.term b{font-size:16px}.term i{color:var(--ink2)}
-.cdbig{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%) scale(.9);min-width:96px;height:96px;line-height:96px;padding:0 14px;border-radius:48px;background:var(--card);box-shadow:0 0 0 4px var(--coral),0 10px 30px rgba(0,0,0,.15);text-align:center;font-size:52px;font-weight:800;color:var(--coral);opacity:0;pointer-events:none;z-index:50;transition:opacity .12s,transform .12s}
-.cdbig.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
 .duo{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}.duo svg{margin:0 auto}
 /* song sheet */
 .songstat{display:flex;justify-content:center;gap:16px;font-size:14px;font-weight:700;color:var(--ink2);margin:2px 0 8px}
-.songstat #sp{color:var(--good-ink)}.songstat #se{color:var(--bad)}
+.songstat #sp{color:var(--good-ink)}.songstat #se{color:var(--bad)}.songstat #sy{color:color-mix(in srgb,var(--early) 70%,#000)}.songstat #sz{color:var(--late)}.songstat{flex-wrap:wrap;gap:6px 12px}
 .sheet{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-height:148px;overflow-y:auto;padding:6px;border:2px solid var(--line);border-radius:16px;background:var(--card);scroll-behavior:smooth;position:relative}
 .snote{position:relative;min-width:34px;padding:6px 8px;text-align:center;border-radius:10px;font-weight:700;font-size:16px;color:var(--muted);background:var(--soft);transition:all .15s}
 .snote.done{background:var(--good-soft);color:var(--good-ink)}
@@ -348,7 +346,21 @@ figure.hand figcaption{font-size:13px;font-weight:600;color:var(--ink2);margin-t
 .lastplay.ok{color:var(--good-ink);font-weight:700}.lastplay.no{color:var(--bad);font-weight:700}
 .rollwrap{border:2px solid var(--line);border-radius:16px;background:var(--card);overflow:hidden}
 .rollwrap canvas{width:100%;height:auto;display:block}
-.evleg .dt.y{background:var(--warn)}
+.evleg .dt.y{background:var(--early)}.evleg .dt.l{background:var(--late)}
+/* countdown: sits in its own spot (rhythm: a slot under the buttons; song roll: left of the play line) */
+.cdslot{height:0;display:flex;justify-content:center;align-items:center;transition:height .15s}
+.cdslot:has(.cdin){height:64px;margin-top:8px}
+.rollwrap{position:relative}
+.rollwrap .cdin{position:absolute;left:11%;top:50%;transform:translate(-50%,-50%)}
+.cdin{min-width:56px;height:56px;line-height:56px;padding:0 10px;border-radius:28px;background:var(--card);box-shadow:0 0 0 3px var(--coral);text-align:center;font-size:30px;font-weight:800;color:var(--coral);opacity:0;transition:opacity .12s}
+.cdin.on{opacity:1}
+/* PC shortcut hints (desktop only) */
+@media (hover:hover) and (pointer:fine){
+  body.v-lesson :is(#next,#back,#go,#hear,#restart)::after{font-size:11px;font-weight:700;opacity:.55;margin-left:8px;border:1.5px solid currentColor;border-radius:5px;padding:0 4px;line-height:15px}
+  body.v-lesson #next::after{content:"Enter"} body.v-lesson #back::after{content:"←"} body.v-lesson #go::after{content:"Space"}
+  body.v-lesson #hear::after{content:"L"} body.v-lesson #restart::after{content:"R"}
+}
+@media (max-height:960px){body.v-lesson .kb{height:180px}.rollwrap canvas{max-height:150px;object-fit:contain}body.v-lesson .footer{padding:10px 0 12px}}
 </style>
 </head>
 <body>
@@ -637,14 +649,27 @@ kbEl.addEventListener("pointerdown", e => {
 });
 const endPointer = () => { if(pointerNote !== null){ release(pointerNote); pointerNote = null; } };
 kbEl.addEventListener("pointerup", endPointer); kbEl.addEventListener("pointercancel", endPointer);
+// ---------- PC shortcuts ----------
+const visBtn = sel => [...screenEl.querySelectorAll(sel)].find(b => b.offsetParent && !b.disabled);
+const clickIf = el => el ? (el.click(), true) : false;
+const SHORTCUTS = {
+  Enter: () => clickIf(document.getElementById("next")), ArrowRight: () => clickIf(document.getElementById("next")),
+  ArrowLeft: () => clickIf(document.getElementById("back")), Backspace: () => clickIf(document.getElementById("back")),
+  Escape: () => { exitLesson(); return true; },
+  Space: () => clickIf(visBtn("#go, #pp, #tap, #rec, #str") || visBtn("#hear, #ls, [data-li]:not(.heard)")),
+  KeyR: () => clickIf(visBtn("#restart, #again") || ([...screenEl.querySelectorAll("#go")].find(b => /again|restart/i.test(b.textContent)))),
+  KeyL: () => clickIf(visBtn("#hear, #ls")),
+  KeyZ: () => clickIf(document.getElementById("octDown")), KeyX: () => clickIf(document.getElementById("octUp")),
+};
+for(let d = 1; d <= 7; d++) SHORTCUTS["Digit" + d] = () => { const ch = [...screenEl.querySelectorAll(".choices .choice, .choice[data-q]")].filter(b => b.offsetParent); return clickIf(ch[d - 1]); };
 // computer keys: A W S E D F T G Y H U J K = C..C, starting at C4 of the shown range
 const KEYMAP = "awsedftgyhujk";
 document.addEventListener("keydown", e => {
   if(e.repeat || e.metaKey || e.ctrlKey || e.target.closest?.("input, textarea, [contenteditable]")) return;
-  // Space or Enter = Continue (on a locked Continue it shows the hint, like a tap)
-  if((e.code === "Space" || e.code === "Enter") && document.body.classList.contains("v-lesson")){
-    const n = document.getElementById("next"); if(n){ e.preventDefault(); n.click(); } return;
-  }
+  // PC shortcuts (none use the note letters A W S E D F T G Y H U J K):
+  // Enter / → = Continue · Space = main action (Start, Play, Hear it) · R = retry · L = listen · ← / Backspace = Back
+  // Esc = leave the lesson · Z / X = keyboard lower / higher · 1-7 = pick an answer
+  if(document.body.classList.contains("v-lesson") && SHORTCUTS[e.code]){ const r = SHORTCUTS[e.code](); if(r !== false){ e.preventDefault(); return; } }
   // by physical key (e.code), so it also works with a Hebrew or other layout
   const i = KEYMAP.indexOf((e.code || "").replace(/^Key/, "").toLowerCase()); if(i < 0 || !/^Key/.test(e.code)) return;
   press(base + 12 + i);
@@ -738,7 +763,7 @@ new MutationObserver(ms => { if(LANG === "en") return; for(const m of ms){ if(m.
 document.addEventListener("DOMContentLoaded", applyLang);
 applyLang();
 
-const APP_VERSION = "0.5.3"; // set by build.py from src/VERSION
+const APP_VERSION = "0.5.4"; // set by build.py from src/VERSION
 function h(html){ const hn = document.getElementById("hnav"); if(hn) hn.innerHTML = ""; screenEl.innerHTML = html; return screenEl; }
 // optional link on the right of the logo row (set after h())
 function headerNav(html){ const hn = document.getElementById("hnav"); hn.innerHTML = html; translateTree(hn); return hn; }
@@ -2490,12 +2515,13 @@ S.echo = o => ({ keys: true, labels: o.labels, render(){
 S.ear = o => ({ keys: !!o.keys, render(){ drill({ title: o.title, line: o.line || "Listen, then pick.", labels: o.labels, refs: o.refs,
   rounds: (typeof o.rounds === "function" ? o.rounds() : o.rounds), onDone: s => score(s.right, s.rounds) }); if(o.kicker) $(".kicker").textContent = o.kicker; this.cleanup = () => { tAllOff(); clearLater(); }; } });
 // big 4-3-2-1-Go countdown over the screen, synced to the audio clock
-function countBadge(start, beats, spb){
-  let el = document.getElementById("cdbig"); if(!el){ el = document.createElement("div"); el.id = "cdbig"; el.className = "cdbig"; document.body.appendChild(el); }
+// host: the element the countdown sits in (its own empty spot, never over other controls)
+function countBadge(start, beats, spb, host){
+  host.querySelector(".cdin")?.remove(); const el = document.createElement("div"); el.className = "cdin"; host.appendChild(el);
   const scr = current; const tick = () => { if(current !== scr){ el.classList.remove("on"); return; }
     const left = Math.ceil((start - ctx.currentTime) / spb - 1e-3);
     if(left > beats){ requestAnimationFrame(tick); return; }
-    if(ctx.currentTime < start + 0.45){ el.textContent = left > 0 ? left : "Go!"; el.classList.add("on"); requestAnimationFrame(tick); } else el.classList.remove("on"); };
+    if(ctx.currentTime < start + 0.45){ el.textContent = left > 0 ? left : "Go!"; el.classList.add("on"); requestAnimationFrame(tick); } else el.remove(); };
   tick();
 }
 // rhythm on any key with a metronome. pattern: durations in beats (negative = rest). o: bpm, beats, holds (score let-go), notes (staff instead of blocks)
@@ -2506,7 +2532,7 @@ S.rhythm = o => ({ keys: true, labels: o.labels, render(){
     ${o.staff ? `<div class="staff" id="stf"></div>` : ""}${o.staff && o.blocks === false ? `<div class="rhy" id="rhy" style="height:10px;opacity:.0001">${pat.map(d => `<span class="${d > 0 ? "rn" : "rr"}" style="flex:${Math.abs(d)}"></span>`).join("")}<i id="ph"></i></div>` : `<div class="rhy ${o.hidden ? "hid" : ""}" id="rhy">${pat.map((d, i) => `<span class="${d > 0 ? "rn" : "rr"}" style="flex:${Math.abs(d)}"></span>`).join("")}<i id="ph"></i></div>
     <div class="rcount">${range(1, Math.ceil(total)).map(i => `<span>${((i - 1) % beats) + 1}</span>`).join("")}</div>`}
     <div class="row" style="justify-content:center;margin-top:12px;gap:10px"><button class="btn ghost" id="hear">Hear it</button><button class="btn" id="go">Start</button></div>
-    <div class="feedback" id="fb"></div>${footer("Continue", false)}`); wireFooter();
+    <div class="cdslot" id="cdslot"></div><div class="feedback" id="fb"></div>${footer("Continue", false)}`); wireFooter();
   fitKeys(48, 72); const K = o.key || 60; setHints([K]);
   if(o.staff) drawStaff($("#stf"), o.staff);
   let run = null, presses = [], m = null, raf = 0;
@@ -2517,7 +2543,7 @@ S.rhythm = o => ({ keys: true, labels: o.labels, render(){
     const start = m.t0 + beats * spb; after((start - ctx.currentTime) * 1000, () => playSeq(ons.map(x => ({ n: K, at: x.at, d: o.holds ? x.d : Math.min(0.5, x.d) })), bpm)); anim(start); };
   $("#go").onclick = () => { stop(); clearLater(); presses = []; blocks().forEach(b => b.className = "rn"); fb("", "");
     const spb = 60 / bpm; m = metro(bpm, { beats, total: beats + total + 1 }); const start = m.t0 + beats * spb; run = { start, spb }; anim(start);
-    countBadge(start, beats, spb); after((start - ctx.currentTime) * 1000, () => fb("", ""));
+    countBadge(start, beats, spb, $("#cdslot")); after((start - ctx.currentTime) * 1000, () => fb("", ""));
     after((start + (total + 0.6) * spb - ctx.currentTime) * 1000, finish); };
   const finish = () => { if(!run) return; const { start, spb } = run; let hit = 0, holdOk = 0; const used = new Set();
     ons.forEach((x, i) => { const want = start + x.at * spb; let best = -1, bd = 1;
@@ -2583,16 +2609,16 @@ S.jam = o => ({ keys: true, labels: o.labels, render(){
 S.even = o => ({ keys: true, labels: o.labels, render(){
   const bpm = o.bpm || 80, sub = o.sub || 1, seq = o.seq, N = seq.length; let m = null, run = null, k = 0, hits = [], raf = 0;
   h(`${kick(o.kicker || "Practice")}<h1>${o.title}</h1><p>${o.line}</p>
-    <div class="card evencard"><div class="cdown" id="cd"></div>
+    <div class="card evencard">
       <canvas id="cv" width="700" height="110" style="background:none"></canvas>
-      <div class="evleg"><span><i class="mk"></i>Play here</span><span><i class="dt g"></i>On time</span><span><i class="dt b"></i>Early or late</span></div>
+      <div class="evleg"><span><i class="mk"></i>Play here</span><span><i class="dt g"></i>On time</span><span><i class="dt y"></i>Early</span><span><i class="dt l"></i>Late</span></div>
       <p class="muted" id="st" style="text-align:center;margin:6px 0 0">Play as the line hits each mark.</p></div>
     <div class="row" style="justify-content:center;margin-top:10px"><button class="btn" id="go">Start</button></div>
-    <div class="feedback" id="fb"></div>${footer("Continue", false)}`); wireFooter();
+    <div class="cdslot" id="cdslot"></div><div class="feedback" id="fb"></div>${footer("Continue", false)}`); wireFooter();
   fitKeys(Math.min(...seq), Math.max(...seq));
   const cv = $("#cv"), g = cv.getContext("2d"), css = getComputedStyle(document.body);
   const W = cv.width, H = cv.height, pad = 30, span = (N - 1) || 1, X = beatsF => pad + beatsF / span * (W - 2 * pad);
-  const col = d => Math.abs(d) < 0.06 ? themeColor("good") : Math.abs(d) < 0.12 ? themeColor("warn") : themeColor("bad");
+  const col = d => Math.abs(d) < 0.06 ? themeColor("good") : themeColor(d < 0 ? "early" : "late");
   const draw = () => {
     g.clearRect(0, 0, W, H); const mid = 55;
     g.strokeStyle = css.getPropertyValue("--line") || themeColor("line"); g.lineWidth = 3; g.beginPath(); g.moveTo(pad, mid); g.lineTo(W - pad, mid); g.stroke();
@@ -2602,10 +2628,8 @@ S.even = o => ({ keys: true, labels: o.labels, render(){
     hits.forEach(h => { g.fillStyle = col(h.d); g.beginPath(); g.arc(X(h.i + h.d / run0.step), mid, 9, 0, 7); g.fill(); });
     if(run){ const t = (ctx.currentTime - run.start) / run.step;
       if(t > -0.5){ const x = X(Math.max(-0.5, Math.min(span + 0.5, t))); g.strokeStyle = css.getPropertyValue("--coral"); g.lineWidth = 3; g.beginPath(); g.moveTo(x, 12); g.lineTo(x, H - 12); g.stroke(); }
-      const left = Math.ceil((run.start - ctx.currentTime) / m.spb - 1e-3); $("#cd").textContent = left > 0 ? left : (t < 0.6 ? "Go!" : ""); $("#cd").classList.toggle("on", t < 0.6);
       if(t > span + 1.5 && k < N) finish(true);
       raf = requestAnimationFrame(draw); }
-    else { $("#cd").textContent = ""; $("#cd").classList.remove("on"); }
   };
   let run0 = { step: 1 };
   const finish = missed => { cancelAnimationFrame(raf); run = null; m?.stop(); draw(); $("#go").textContent = "Try again";
@@ -2615,7 +2639,7 @@ S.even = o => ({ keys: true, labels: o.labels, render(){
   draw();
   $("#go").onclick = () => { m?.stop(); cancelAnimationFrame(raf); hits = []; k = 0; const spb = 60 / bpm;
     m = metro(bpm, { beats: 4, total: 4 + Math.ceil(N / sub) + 1 }); run = run0 = { start: m.t0 + 4 * spb, step: spb / sub };
-    setHints([seq[0]]); fb("", ""); $("#go").textContent = "Restart"; $("#st").textContent = "Play as the line hits each mark."; draw(); };
+    countBadge(run.start, 4, spb, $("#cdslot")); setHints([seq[0]]); fb("", ""); $("#go").textContent = "Restart"; $("#st").textContent = "Play as the line hits each mark."; draw(); };
   this.onNote = n => { if(!run || k >= N) return; if(n !== seq[k]){ flash(n, "no"); return; }
     hits.push({ i: k, d: ctx.currentTime - (run.start + k * run.step) }); k++; setHints(k < N ? [seq[k]] : []);
     if(k >= N) finish(false); };
@@ -3836,16 +3860,16 @@ S.songTimed = (s, o) => ({ keys: true, labels: !!o.lights, render(){
   const lo = Math.min(...sq.map(x => x.n)), hi = Math.max(...sq.map(x => x.n)), endBeat = Math.max(...sq.map(x => x.at + x.d));
   let run = null, m = null, raf = 0, res = [], demo = null;
   h(`<div class="kicker">${o.step}</div><h1>${s.title}</h1><p>Play each note as it reaches the line. Longer bar, hold longer.</p>
-    <div class="songstat"><span id="sp">0 on time</span><span id="sl">${N} notes</span><span id="se">0 missed</span></div>
+    <div class="songstat"><span id="sp">0 on time</span><span id="sy">0 early</span><span id="sz">0 late</span><span id="se">0 missed</span></div>
     <div class="rollwrap"><canvas id="roll" width="700" height="190"></canvas></div>
-    <div class="evleg"><span><i class="dt g"></i>On time</span><span><i class="dt y"></i>A bit off</span><span><i class="dt b"></i>Missed</span></div>
+    <div class="evleg"><span><i class="dt g"></i>On time</span><span><i class="dt y"></i>Early</span><span><i class="dt l"></i>Late</span><span><i class="dt b"></i>Missed</span></div>
     <div class="row" style="justify-content:center;gap:10px;margin-top:10px"><button class="btn ghost" id="hear">Hear it</button><button class="btn" id="go">Start</button></div>
     <div class="feedback" id="fb"></div>${footer("Continue", false)}`); wireFooter();
   fitKeys(lo, hi);
   const cv = $("#roll"), g = cv.getContext("2d"), css = getComputedStyle(document.body), W = cv.width, H = cv.height;
   const PX = W / 5, LINE = W * 0.22, pad = 16, rowH = Math.min(34, (H - 2 * pad) / Math.max(1, hi - lo + 1) * 1.6);
   const Y = n => hi === lo ? H / 2 : pad + (hi - n) / (hi - lo) * (H - 2 * pad - rowH) ;
-  const col = r => !r ? null : r.miss ? themeColor("bad") : Math.abs(r.d) < 0.09 ? themeColor("good") : themeColor("warn");
+  const col = r => !r ? null : r.miss ? themeColor("bad") : Math.abs(r.d) < 0.09 ? themeColor("good") : themeColor(r.d < 0 ? "early" : "late");
   const draw = () => {
     const beatNow = run ? (ctx.currentTime - run.start) / spb : demo !== null ? (ctx.currentTime - demo) / spb : -1;
     g.clearRect(0, 0, W, H);
@@ -3866,6 +3890,7 @@ S.songTimed = (s, o) => ({ keys: true, labels: !!o.lights, render(){
   };
   const nextIdx = () => { for(let i = 0; i < N; i++) if(!res[i]) return i; return N; };
   const stat = () => { const ok = res.filter(r => r && !r.miss).length, ms = res.filter(r => r && r.miss).length;
+    $("#sy").textContent = `${res.filter(r => r && !r.miss && r.d <= -0.09).length} early`; $("#sz").textContent = `${res.filter(r => r && !r.miss && r.d >= 0.09).length} late`;
     $("#sp").textContent = `${res.filter(r => r && !r.miss && Math.abs(r.d) < 0.09).length} on time`; $("#se").textContent = `${ms} missed`; };
   const finish = () => { cancelAnimationFrame(raf); m?.stop(); run = null; setHints([]); draw();
     const good = res.filter(r => r && !r.miss && Math.abs(r.d) < 0.09).length, hit = res.filter(r => r && !r.miss).length, pct = Math.round(hit / N * 100);
@@ -3877,7 +3902,7 @@ S.songTimed = (s, o) => ({ keys: true, labels: !!o.lights, render(){
   $("#hear").onclick = () => { if(run) return; clearLater(); cancelAnimationFrame(raf); demo = ctx.currentTime + 0.05; after(50, () => playSeq(sq.map(x => ({ n: x.n, at: x.at, d: x.d })), bpm)); draw(); };
   $("#go").onclick = () => { cancelAnimationFrame(raf); m?.stop(); clearLater(); demo = null; res = []; stat(); fb("", "");
     m = metro(bpm, { beats: bb, total: 4 + Math.ceil(endBeat) + 1 }); run = { start: m.t0 + 4 * spb };
-    countBadge(run.start, 4, spb); $("#go").textContent = "Restart"; draw(); };
+    countBadge(run.start, 4, spb, screenEl.querySelector(".rollwrap")); $("#go").textContent = "Restart"; draw(); };
   this.onNote = n => { if(!run) return; const t = ctx.currentTime;
     let best = -1, bd = 9; sq.forEach((x, i) => { if(res[i] || x.n !== n) return; const d = t - (run.start + x.at * spb); if(Math.abs(d) < Math.abs(bd)){ bd = d; best = i; } });
     if(best >= 0 && Math.abs(bd) < Math.max(0.3, spb * 0.45)){ res[best] = { d: bd }; flash(n, Math.abs(bd) < 0.09 ? "ok" : "no"); }
