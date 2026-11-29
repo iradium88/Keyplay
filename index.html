@@ -394,6 +394,12 @@ figure.hand figcaption{font-size:13px;font-weight:600;color:var(--ink2);margin-t
 .dailycard .btn{width:100%}
 .dlist{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:10px}
 .dlist .chip{background:var(--soft);border-radius:99px;padding:4px 12px;font-weight:700;font-size:14px}
+.card.stat{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px;padding:12px}
+.card.stat div{min-width:0;padding:10px 6px;font-size:13px;line-height:1.25;color:var(--ink2);display:flex;flex-direction:column;align-items:center;justify-content:flex-start}
+.card.stat b{font-size:26px;color:var(--ink);margin-bottom:4px}
+.dailycard .dtop{align-items:flex-start}
+.dailycard .streak{text-align:right}.dailycard .streak b{font-size:20px;color:var(--ink);display:block;line-height:inherit}
+.contcard .btn{width:100%}
 </style>
 </head>
 <body>
@@ -798,7 +804,7 @@ new MutationObserver(ms => { if(LANG === "en") return; for(const m of ms){ if(m.
 document.addEventListener("DOMContentLoaded", applyLang);
 applyLang();
 
-const APP_VERSION = "0.6.0"; // set by build.py from src/VERSION
+const APP_VERSION = "0.6.1"; // set by build.py from src/VERSION
 function h(html){ const hn = document.getElementById("hnav"); if(hn) hn.innerHTML = ""; screenEl.innerHTML = html; return screenEl; }
 // optional link on the right of the logo row (set after h())
 function headerNav(html){ const hn = document.getElementById("hnav"); hn.innerHTML = html; translateTree(hn); return hn; }
@@ -4138,7 +4144,7 @@ showHome = function(){
   if(!Object.keys(p).some(k => /^\d/.test(k) && p[k]?.done)) return; // nothing learned yet: no daily card
   const d = document.createElement("div"); d.className = "card dailycard" + (st.today ? " donetoday" : ""); d.id = "daily";
   d.innerHTML = `<div class="dtop"><div><div class="kicker">Daily practice</div><b>${st.today && !plan.due ? "Done for today" : plan.due ? `${plan.due} to review` : "Warm-up"}</b></div>
-    <div class="streak"><b>${st.n}</b><span>${st.n === 1 ? "day" : "days"} in a row</span></div></div>
+    <div class="streak"><div class="kicker">Streak</div><b>${st.n} ${st.n === 1 ? "day" : "days"}</b></div></div>
     <button class="btn ${st.today && !plan.due ? "ghost" : "coral"}">${st.today && !plan.due ? "Practice more" : "Start"}</button>`;
   const anchor = screenEl.querySelector(".contcard") || screenEl.querySelector(".stages"); anchor.parentNode.insertBefore(d, anchor);
   translateTree?.(d); d.onclick = startDaily;
