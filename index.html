@@ -478,6 +478,20 @@ body.songpg .kbbar{display:none}
 .chtable button:hover{border-color:var(--coral)}
 .chtable button.on{background:color-mix(in srgb,var(--coral) 15%,var(--card));border-color:var(--coral)}
 .ivgrid .iv.on{border-color:var(--coral)}
+.addsong{display:flex;flex-direction:column;gap:12px}
+.addsong label{display:flex;flex-direction:column;gap:6px;font-weight:700}
+.addsong input{font:inherit;font-weight:500;padding:10px 12px;border:2px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink)}
+.addsong .arow{display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:700}
+.stagecard{position:relative}
+.mydel{position:absolute;right:10px;top:50%;transform:translateY(-50%);border:0;background:none;color:var(--ink2);font:inherit;font-size:18px;font-weight:700;cursor:pointer;padding:4px 8px;border-radius:8px}
+.mydel.sure{font-size:13px;background:var(--bad);color:#fff}
+.addcard .n{background:var(--soft)}
+body.refpg .lessonbar{margin-bottom:6px}
+body.refpg .lessonbar .progress{visibility:hidden}
+body.refpg #screen h1{margin-top:0}
+.hanrows{display:flex;flex-direction:column;gap:6px;max-width:420px;margin:6px auto 4px}
+.hanrows div{display:flex;justify-content:space-between;gap:12px;background:var(--soft);border-radius:10px;padding:8px 14px}
+.hanrows b{letter-spacing:.12em}
 </style>
 </head>
 <body>
@@ -885,7 +899,7 @@ new MutationObserver(ms => { if(LANG === "en") return; for(const m of ms){ if(m.
 document.addEventListener("DOMContentLoaded", applyLang);
 applyLang();
 
-const APP_VERSION = "0.8.12"; // set by build.py from src/VERSION
+const APP_VERSION = "0.8.13"; // set by build.py from src/VERSION
 function h(html){ const hn = document.getElementById("hnav"); if(hn) hn.innerHTML = ""; screenEl.innerHTML = html; return screenEl; }
 // optional link on the right of the logo row (set after h())
 function headerNav(html){ const hn = document.getElementById("hnav"); hn.innerHTML = html; translateTree(hn); return hn; }
@@ -2305,7 +2319,7 @@ function go(i){
   // from Stage 2 on, keep a playable piano on screen as a reference, unless the screen is about hands or is an intro/summary
   document.body.classList.toggle("kbref", !current.keys && parseInt(lid) >= 2 && !current.noKb && !screenEl.querySelector(".handpic, .side-hand"));
   if(document.body.classList.contains("kbref") && current.labels === undefined) document.body.classList.add("labels");
-  document.body.classList.toggle("songpg", lessonId.startsWith("song:"));
+  document.body.classList.toggle("songpg", lessonId.startsWith("song:")); document.body.classList.toggle("refpg", lessonId === "ref");
   pushNav({ v: "lesson", id: lessonId, i });
 }
 // every screen has its own link: #2.4.5 (lesson screen), #S15.1 (song screen), #R (reference), #home, #songs, #settings, #stage3, #daily
@@ -2322,7 +2336,7 @@ function routeHash(hs){
   if((m = h.match(/^S(\d+)(?:\.(\d+))?$/i)) && SONGS[+m[1] - 1]){ startLesson("song:" + SONGS[+m[1] - 1].id); if(m[2]) go(Math.min(5, +m[2]) - 1); return true; }
   if(/^R\d*$/i.test(h)){ startLesson("ref"); return true; }
   if((m = h.match(/^stage(\d+)$/))){ showPath(+m[1]); return true; }
-  if(h === "songs"){ showSongs(); return true; } if(h === "settings"){ showSettings(); return true; } if(h === "daily"){ startDaily(); return true; }
+  if(h === "songs"){ showSongs(); return true; } if(h === "addsong"){ startLesson("addsong"); return true; } if(h === "settings"){ showSettings(); return true; } if(h === "daily"){ startDaily(); return true; }
   if(h === "home"){ showHome(); return true; } if(h === "welcome"){ showWelcome(); return true; }
   if(h.startsWith("lesson")){ startLesson(h.slice(7) || "1.1"); return true; }
   return false;
@@ -3599,7 +3613,9 @@ const HANON = [60, 64, 65, 67, 69, 67, 65, 64];
 const hanonCells = k => range(0, k - 1).flatMap(i => HANON.map(n => WHITES[WHITES.indexOf(n) + i]));
 NEWL["7.1"] = [
   S.intro(7, "Finger independence", "Every finger strong and even."),
-  S.info("A climbing pattern", "One shape, moved up a step each time.", { play: () => playSeq(melody(hanonCells(3), 0.5), 120) }),
+  S.info("A climbing pattern", "One shape of 8 notes, then the same shape one white key higher.", { keys: true, labels: true, fit: [60, 84],
+    html: `<div class="hanrows">${[0, 1, 2].map(i => `<div><span class="muted">${["Start", "Up one", "Up two"][i]}</span><b data-notr>${hanonCells(3).slice(i * 8, i * 8 + 8).map(n => nm(n)).join(" ")}</b></div>`).join("")}</div>`,
+    hints: hanonCells(1), play: () => { setHints([]); playSeq(melody(hanonCells(3), 0.5), 120); } }),
   S.follow("Right hand: five fingers, mixed", "C position. Keep all five fingers over their keys.", { seq: [60, 64, 62, 65, 64, 67, 65, 62, 60], fingers: [1, 3, 2, 4, 3, 5, 4, 2, 1], hand: "R" }),
   S.follow("The climbing shape", "Same fingers each time: 1 3 4 5 5 4 3 2.", { seq: hanonCells(3), names: true, labels: true }),
   S.even({ title: "Even fingers", line: "Two keys per click: one on it, one halfway.", seq: HANON.concat([60]), bpm: 70, sub: 2 }),
@@ -3932,7 +3948,7 @@ const SONGS = [
   { id: "minuet", beats: 3, level: 3, title: "Minuet in G", bpm: 110, notes: "D5q G4e A4e B4e C5e D5q G4q G4q E5q C5e D5e E5e F#5e G5q G4q G4q C5q D5e C5e B4e A4e B4q C5e B4e A4e G4e F#4q G4e A4e B4e G4e A4h." },
   { id: "elise", pickup: 1, beats: 3, level: 3, title: "Für Elise (opening)", bpm: 70, notes: "E5e D#5e E5e D#5e E5e B4e D5e C5e A4q re C4e E4e A4e B4q re E4e G#4e B4e C5q re E4e E5e D#5e E5e D#5e E5e B4e D5e C5e A4q re C4e E4e A4e B4q re E4e C5e B4e A4h" },
 ];
-const SONG_LEVELS = ["", "Easy", "Medium", "Harder"];
+const SONG_LEVELS = ["", "Easy", "Medium", "Harder", "My songs"];
 const songSeq = s => s._seq || (s._seq = parseSong(s.notes));
 const songBest = id => load().songs?.[id];
 function saveSong(id, miss){ const p = load(); p.songs = p.songs || {}; const b = p.songs[id]; p.songs[id] = { ...(b || {}), done: true, best: b && b.best !== undefined ? Math.min(b.best, miss) : miss }; save(p); }
@@ -4031,7 +4047,7 @@ const isBar = (s, b) => (((b - (s.pickup || 0)) % (s.beats || 4)) + (s.beats || 
 // count-in: whole bars, plus the rest of the pickup bar
 const countIn = s => { const bb = s.beats || 4, pu = s.pickup || 0; return pu ? 2 * bb - pu : bb === 3 ? 6 : 4; };
 const SONG_KEY = { greens: "A minor", elise: "A minor", minuet: "G major" };
-const songKey = s => SONG_KEY[s.id] || "C major";
+const songKey = s => s.key || SONG_KEY[s.id] || "C major";
 const songMeta = (s, bpm = s.bpm) => `<div class="songmeta" id="smeta">${songKey(s)} · <span id="sbpm">${bpm}</span> BPM</div>`;
 // any octave works: if you play the right note an octave (or two) away, the song moves there and stays (saved per song)
 const songOct = id => load().songOct?.[id] || 0;
@@ -4145,7 +4161,7 @@ function wireNext(){ $("#next").onclick = () => go(idx + 1); }
 function stepDone(i){ const p = load(); p.songStep = p.songStep || {}; const a = p.songStep[curSong()] || []; a[i] = 1; p.songStep[curSong()] = a; save(p);
   const b = $("#next"); if(b && !b.classList.contains("done")){ b.classList.add("done", "pop"); }
   const st = screenEl.querySelector(".stepper"); if(st) st.outerHTML = songSteps(); wireSteps(); }
-const songFlat = s => !["elise", "greens", "minuet"].includes(s.id);
+const songFlat = s => s.flat !== undefined ? s.flat : !["elise", "greens", "minuet"].includes(s.id);
 const songScreens = s => [
   { render(){ h(`${songSteps()}<h1>${s.title}</h1>${songMeta(s)}
       <div class="rollwrap"><canvas id="roll" width="700" height="190"></canvas></div>
@@ -4165,7 +4181,7 @@ SONGS.forEach(s => { LESSONS["song:" + s.id] = songScreens(s); });
 const songScoreTag = b => { const f = b?.score?.f, l = b?.score?.l; return f !== undefined ? `<span class="sbest" title="Best score, no highlights"><b>${f}</b>best</span>` : l !== undefined ? `<span class="sbest lt" title="Best score, keys highlighted"><b>${l}</b>with help</span>` : ""; };
 function showSongs(){
   view("songs"); const p = load();
-  const groups = [1, 2, 3].map(l => `<div class="stages"><h2>${SONG_LEVELS[l]}</h2>${SONGS.filter(s => s.level === l).map(s => { const b = p.songs?.[s.id];
+  const groups = [1, 2, 3, 4].map(l => `<div class="stages"><h2>${SONG_LEVELS[l]}</h2>${SONGS.filter(s => s.level === l).map(s => { const b = p.songs?.[s.id];
     return `<div class="card stagecard open" data-song="${s.id}"><span class="n ${b ? "full" : ""}" data-notr>S${SONGS.indexOf(s) + 1}</span><span class="sinfo"><b>${s.title}</b><span>${songKey(s)} · ${s.bpm} BPM${b && b.best !== 99 ? ` · fewest mistakes: ${b.best}` : ""}</span></span>${songScoreTag(b)}<span class="lock">›</span></div>`; }).join("")}</div>`).join("");
   h(`<div class="homehead"><h1>Songs</h1><p class="muted" style="margin:4px 0 0">Easy to harder. Right hand.</p></div>${groups}`);
   headerNav(`<a href="#" class="allst" id="tohome">‹ Home</a>`); document.getElementById("tohome").onclick = e => { e.preventDefault(); showHome(); };
@@ -4174,7 +4190,7 @@ function showSongs(){
 }
 
 // ---------------- Reference ----------------
-const REF_ROOTS = [60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71];
+const REF_ROOTS = [48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59]; // C3-B3: every chord and scale fits C3-C5
 const rootName = n => nm(n, FLAT_KEYS.has(pc(n)));
 // [label, half steps from root, symbol suffix, full name]
 const REF_CHORDS = { major: [[0, 4, 7], "", "major"], minor: [[0, 3, 7], "m", "minor"], dim: [[0, 3, 6], "°", "diminished"], aug: [[0, 4, 8], "+", "augmented"], sus2: [[0, 2, 7], "sus2", "suspended 2nd"], sus4: [[0, 5, 7], "sus4", "suspended 4th"],
@@ -4193,7 +4209,7 @@ const SPELL_CHORD = (root, iv) => { const L = ["C", "D", "E", "F", "G", "A", "B"
   return iv.map(x => { const letter = L[(li + CH_DEG[x]) % 7], want = pc(root + x); let d = ((want - SONG_PCN[letter] + 18) % 12) - 6;
     return letter + (d === 1 ? "♯" : d === 2 ? "𝄪" : d === -1 ? "♭" : d === -2 ? "𝄫" : ""); }); };
 let refChView = (() => { try { return localStorage.getItem("keyplay.refview") || "pick"; } catch(e){ return "pick"; } })();
-let refTab = "chords", refRoot = 60, refQ = "major", refScale = "Major", refKey = 0;
+let refTab = "chords", refRoot = 48, refQ = "major", refScale = "Major", refKey = 0;
 const chips = (items, cur, attr) => `<div class="chips">${items.map(([v, l]) => `<button class="chip ${String(v) === String(cur) ? "on" : ""}" data-${attr}="${v}">${l}</button>`).join("")}</div>`;
 const REF = [{ keys: true, labels: "all", render(){
   const self = this;
@@ -4223,10 +4239,10 @@ const REF = [{ keys: true, labels: "all", render(){
     } else if(refTab === "circle"){
       const [K, p, acc, rel] = REF_CIRCLE[refKey];
       const sig = acc > 0 ? `${acc} ${acc === 1 ? "sharp" : "sharps"}: ${REF_SHARPS.slice(0, acc).join(" ")}` : acc < 0 ? `${-acc} ${acc === -1 ? "flat" : "flats"}: ${REF_FLATS.slice(0, -acc).join(" ")}` : "No sharps or flats";
-      const spell = LETTER_SPELL(60 + p, MAJOR, K), q = ["", "m", "m", "", "", "m", "°"];
+      const spell = LETTER_SPELL(48 + p, MAJOR, K), q = ["", "m", "m", "", "", "m", "°"];
       body = `<p>Clockwise, each key is a 5th higher and adds one sharp. Tap a key.</p>${refCircleSvg(refKey)}
         <div class="card refout"><b data-notr>${K} major · ${rel}</b><span>${sig}</span><span class="muted">Chords: <span data-notr>${spell.map((x, i) => x + q[i]).join("  ")}</span></span></div>`;
-      const cn = [...MAJOR, 12].map(x => 60 + p + x); show(cn); if(play) after(80, () => walk(cn, 220)); self._hear = () => walk(cn, 220);
+      const cn = [...MAJOR, 12].map(x => 48 + p + x); show(cn); if(play) after(80, () => walk(cn, 220)); self._hear = () => walk(cn, 220);
     } else if(refTab === "intervals"){
       body = `<p>From C. Tap to hear.</p><div class="ivgrid">${[["unison", 0], ...INTV].map(([n, st]) => `<button class="choice iv" data-iv="${st}"><b>${st}</b> ${n}</button>`).join("")}</div>`;
     } else {
@@ -4251,7 +4267,7 @@ const REF = [{ keys: true, labels: "all", render(){
   };
   h(`<h1>Reference</h1><div class="tabs">${tabs.map(([v, l]) => `<button class="tab" data-tab="${v}">${l}</button>`).join("")}</div><div id="refbody"></div>`);
   screenEl.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { refTab = b.dataset.tab; draw(); });
-  fitKeys(60, 84); draw();
+  fitKeys(48, 72); draw();
   this.cleanup = () => { clearLater(); setHints([]); };
 } }];
 function refCircleSvg(sel){
@@ -4276,6 +4292,81 @@ showHome = function(){
   const st = screenEl.querySelector(".stages"); st.parentNode.insertBefore(extra, st);
   translateTree?.(extra);
   $("#tosongs").onclick = showSongs; $("#toref").onclick = showRef;
+};
+
+// ---------- My songs: play a melody once, it becomes a song (saved only in this browser) ----------
+const MY_DUR = [[4, "w"], [3, "h."], [2, "h"], [1.5, "q."], [1, "q"], [0.5, "e"]];
+const NOTE_LETTERS = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+// split a length (in beats, multiple of 0.5) into notation tokens
+const durTokens = d => { const out = []; while(d >= 0.5){ const [v, t] = MY_DUR.find(([v]) => v <= d + 1e-6); out.push(t); d -= v; } return out; };
+// guess the key: the major/minor scale that covers the most note time, tie -> last note as tonic
+function guessKey(sq){
+  const w = new Array(12).fill(0); sq.forEach(x => w[pc(x.n)] += x.d); const last = pc(sq[sq.length - 1].n); let best = null;
+  for(let r = 0; r < 12; r++) for(const [st, q] of [[MAJOR, "major"], [NAT_MIN, "minor"]]){
+    const fit = st.reduce((a, x) => a + w[(r + x) % 12], 0) + (r === last ? 0.5 : 0) + (r === pc(sq[0].n) ? 0.5 : 0) + w[r] * 0.3;
+    if(!best || fit > best.fit) best = { fit, r, q }; }
+  const flat = FLAT_KEYS.has(best.r) || (best.q === "minor" && [0, 2, 5, 7].includes(best.r));
+  return { key: `${nm(60 + best.r, flat)} ${best.q}`, flat };
+}
+// recorded presses -> song: quantize to 8th notes, one note at a time, rests between
+function toSong(rec, bpm){
+  const spb = 60 / bpm, q = x => Math.round(x * 2) / 2;
+  let ev = rec.map(x => ({ n: x.n, at: q(x.t / spb), d: Math.max(0.5, q(x.d / spb)) })).filter(x => x.at >= -0.5);
+  ev.sort((a, b) => a.at - b.at || b.n - a.n); ev = ev.filter((x, i) => i === 0 || x.at !== ev[i - 1].at);
+  if(!ev.length) return null;
+  const first = Math.max(0, ev[0].at), inBar = first % 4, pickup = inBar ? 4 - inBar : 0;
+  ev.forEach(x => x.at -= first);
+  ev.forEach((x, i) => { const nx = ev[i + 1]; if(nx){ const gap = nx.at - x.at; x.d = gap - x.d <= 0.5 ? gap : Math.min(x.d, gap); } }); // short gaps = legato
+  const toks = []; let t = 0;
+  ev.forEach(x => { if(x.at > t) durTokens(x.at - t).forEach(d => toks.push("r" + d));
+    const ds = durTokens(x.d), name = NOTE_LETTERS[pc(x.n)] + (Math.floor(x.n / 12) - 1);
+    toks.push(name + ds[0]); ds.slice(1).forEach(d => toks.push("r" + d)); t = x.at + x.d; });
+  return { notes: toks.join(" "), pickup, ...guessKey(ev) };
+}
+const mySongs = () => load().mySongs || [];
+function addMySong(m){ const s = { ...m, level: 4, mine: true }; delete s._seq; const i = SONGS.findIndex(x => x.id === s.id); if(i >= 0) SONGS[i] = s; else SONGS.push(s); LESSONS["song:" + s.id] = songScreens(s); return s; }
+mySongs().forEach(addMySong);
+
+LESSONS["addsong"] = [{ keys: true, labels: true, render(){
+  let bpm = 100, m = null, on = false, t0 = 0, rec = [], made = null; const open = new Map(), spb = () => 60 / bpm;
+  h(`<div class="kicker">My songs</div><h1>Add a song</h1><p>Play the melody once with your right hand. Keyplay turns it into a song you can learn and score.</p>
+    <div class="card addsong"><label>Name <input id="sname" maxlength="40" placeholder="My song"></label>
+      <div class="arow"><span>Tempo</span><div class="seg" id="tempo">${[60, 80, 100, 120].map(b => `<button data-b="${b}" class="${b === bpm ? "on" : ""}">${b}</button>`).join("")}</div></div>
+      <p class="muted" style="margin:0">4 clicks, then play along with the click. Press Stop when you're done.</p>
+      <div class="row" style="justify-content:center;gap:10px"><button class="btn" id="go">Record</button></div>
+      <div class="rollwrap" id="rw" hidden><canvas id="roll" width="700" height="170"></canvas></div>
+      <div class="row" id="after" style="justify-content:center;gap:10px" hidden><button class="btn ghost" id="hear">Hear it</button><button class="btn coral" id="save">Save song</button></div></div>
+    <div class="feedback" id="fb"></div>`);
+  fitKeys(48, 72);
+  screenEl.querySelectorAll("#tempo button").forEach(b => b.onclick = () => { if(on) return; bpm = +b.dataset.b; screenEl.querySelectorAll("#tempo button").forEach(x => x.classList.toggle("on", x === b)); });
+  const stop = () => { on = false; m?.stop(); const now = ctx.currentTime; open.forEach(x => { x.d = now - t0 - x.t; }); open.clear(); $("#go").textContent = "Record again";
+    if(rec.length < 4){ fb("bad", "Play at least 4 notes. Try again."); return; }
+    made = toSong(rec, bpm); if(!made){ fb("bad", "Nothing recorded. Try again."); return; }
+    const s = { id: "preview", title: "preview", bpm, beats: 4, ...made }; $("#rw").hidden = false; $("#after").hidden = false;
+    const r = listenRoll($("#roll"), s); $("#hear").onclick = () => { audio(); r.play(); };
+    fb("good", `${songSeq(s).length} notes · ${made.key} · ${bpm} BPM. Hear it, then save.`); };
+  $("#go").onclick = () => { if(on){ stop(); return; }
+    rec = []; open.clear(); made = null; on = true; t0 = 0; $("#rw").hidden = true; $("#after").hidden = true; $("#go").textContent = "Stop"; fb("", "Get ready: 4 clicks…");
+    m = metro(bpm, { beats: 4, onBeat: (b, at) => { if(b === 4){ t0 = at - 4 * spb(); fb("", "Play now. Press Stop when you're done."); } } }); };
+  $("#save").onclick = () => { if(!made) return; const p = load(); p.mySongs = p.mySongs || [];
+    const s = { id: "my" + Date.now().toString(36), title: ($("#sname").value.trim() || `My song ${p.mySongs.length + 1}`).slice(0, 40), bpm, beats: 4, ...made };
+    p.mySongs.push(s); save(p); const added = addMySong(s); startLesson("song:" + added.id); };
+  this.onNote = (n, v) => { if(!on) return; if(!t0){ return; } const x = { n, v, t: ctx.currentTime - t0, d: spb() }; rec.push(x); open.set(n, x); };
+  const off = n => { const x = open.get(n); if(x && on){ x.d = ctx.currentTime - t0 - x.t; open.delete(n); } }; releaseHooks.add(off);
+  this.cleanup = () => { m?.stop(); clearLater(); releaseHooks.delete(off); };
+} }];
+function deleteMySong(id){ const p = load(); p.mySongs = (p.mySongs || []).filter(s => s.id !== id); if(p.songs) delete p.songs[id]; save(p);
+  const i = SONGS.findIndex(s => s.id === id); if(i >= 0) SONGS.splice(i, 1); delete LESSONS["song:" + id]; }
+// songs list: "My songs" group with an Add card and a delete button per song
+const _showSongsM = showSongs;
+showSongs = function(){
+  _showSongsM();
+  let g = [...screenEl.querySelectorAll(".stages")].find(x => x.querySelector("h2")?.textContent === SONG_LEVELS[4]);
+  if(!g){ g = document.createElement("div"); g.className = "stages"; g.innerHTML = `<h2>${SONG_LEVELS[4]}</h2>`; screenEl.appendChild(g); }
+  g.querySelectorAll("[data-song]").forEach(c => { const x = document.createElement("button"); x.className = "mydel"; x.setAttribute("aria-label", "Delete"); x.title = "Delete"; x.textContent = "×";
+    x.onclick = e => { e.stopPropagation(); if(x.classList.contains("sure")){ deleteMySong(c.dataset.song); showSongs(); } else { x.classList.add("sure"); x.textContent = "Delete?"; } }; c.appendChild(x); });
+  const a = document.createElement("div"); a.className = "card stagecard open addcard"; a.innerHTML = `<span class="n">+</span><span class="sinfo"><b>Add a song</b><span>Play any melody once and practise it here</span></span>`;
+  a.onclick = () => startLesson("addsong"); g.appendChild(a); translateTree?.(g);
 };
 
 // ---------- Daily practice: spaced review of task screens + streak ----------
@@ -4405,7 +4496,7 @@ function showPath(){
   pushNav({ v: "path" });
 }
 function startLesson(id = "1.1"){ lessonId = id; screens = LESSONS[id]; document.body.className = "v-lesson"; go(0); }
-function exitLesson(){ lessonId.startsWith("song:") ? showSongs() : lessonId === "ref" || lessonId === "daily" ? showHome() : showPath(); }
+function exitLesson(){ lessonId.startsWith("song:") || lessonId === "addsong" ? showSongs() : lessonId === "ref" || lessonId === "daily" ? showHome() : showPath(); }
 document.getElementById("close").onclick = () => exitLesson();
 document.getElementById("home").onclick = () => load().welcomed ? showHome() : showWelcome();
 document.addEventListener("pointerdown", () => audio(), { once: true });
