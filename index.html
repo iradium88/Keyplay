@@ -496,6 +496,16 @@ body.refpg #screen h1{margin-top:0}
 .tok small{display:block;font-size:11px;font-weight:600;color:var(--ink2);line-height:1.1}
 .toks.grouped{gap:4px 6px}
 .toks.grouped .tok{padding:3px 8px;font-size:16px;min-width:30px;border-radius:10px}
+.edtoks{display:flex;flex-wrap:wrap;gap:5px;justify-content:center}
+.edtoks .et{display:flex;flex-direction:column;align-items:center;min-width:40px;padding:4px 6px;border:2px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer}
+.edtoks .et b{font-size:15px}.edtoks .et small{font-size:10px;color:var(--ink2)}
+.edtoks .et.rest{border-style:dashed;color:var(--ink2)}
+.edtoks .et.on{border-color:var(--coral);background:color-mix(in srgb,var(--coral) 14%,var(--card))}
+.edbar{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:10px}
+.edbar button{border:2px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:13px;font-weight:700;border-radius:99px;padding:6px 12px;cursor:pointer}
+.edbar button.dang{color:var(--bad)}
+.edbar.off button{opacity:.4;pointer-events:none}
+.myedit{position:absolute;right:52px;top:50%;transform:translateY(-50%);border:1.5px solid var(--line);background:var(--card);color:var(--ink2);font:inherit;font-size:13px;font-weight:700;cursor:pointer;padding:3px 10px;border-radius:99px}
 </style>
 </head>
 <body>
@@ -903,7 +913,7 @@ new MutationObserver(ms => { if(LANG === "en") return; for(const m of ms){ if(m.
 document.addEventListener("DOMContentLoaded", applyLang);
 applyLang();
 
-const APP_VERSION = "0.8.14"; // set by build.py from src/VERSION
+const APP_VERSION = "0.8.15"; // set by build.py from src/VERSION
 function h(html){ const hn = document.getElementById("hnav"); if(hn) hn.innerHTML = ""; screenEl.innerHTML = html; return screenEl; }
 // optional link on the right of the logo row (set after h())
 function headerNav(html){ const hn = document.getElementById("hnav"); hn.innerHTML = html; translateTree(hn); return hn; }
@@ -4332,33 +4342,73 @@ const mySongs = () => load().mySongs || [];
 function addMySong(m){ const s = { ...m, level: 4, mine: true }; delete s._seq; const i = SONGS.findIndex(x => x.id === s.id); if(i >= 0) SONGS[i] = s; else SONGS.push(s); LESSONS["song:" + s.id] = songScreens(s); return s; }
 mySongs().forEach(addMySong);
 
+// editable list form of a song: [{ n (null = rest), d (beats) }]
+const LEN_STEPS = [0.5, 1, 1.5, 2, 3, 4], LEN_NAME = { 0.5: "1/8", 1: "1/4", 1.5: "3/8", 2: "1/2", 3: "3/4", 4: "whole" };
+function songItems(notes){ const out = [];
+  for(const t of notes.trim().split(/\s+/)){ const m = /^([A-Gr])([#b]?)(\d?)([whqes])(\.?)$/.exec(t); if(!m) continue;
+    const d = SONG_LEN[m[4]] * (m[5] ? 1.5 : 1), n = m[1] === "r" ? null : 12 * (+m[3] + 1) + SONG_PCN[m[1]] + (m[2] === "#" ? 1 : m[2] === "b" ? -1 : 0);
+    const last = out[out.length - 1]; if(n === null && last && last.n === null) last.d += d; else out.push({ n, d }); }
+  return out; }
+const itemsToNotes = it => it.flatMap(x => durTokens(x.d).map((t, i) => x.n === null || i ? "r" + t : NOTE_LETTERS[pc(x.n)] + (Math.floor(x.n / 12) - 1) + t)).join(" ");
+let myEditId = null;
+function editMySong(id){ myEditId = id; startLesson("addsong"); }
 LESSONS["addsong"] = [{ keys: true, labels: true, render(){
-  let bpm = 100, m = null, on = false, t0 = 0, rec = [], made = null; const open = new Map(), spb = () => 60 / bpm;
-  h(`<div class="kicker">My songs</div><h1>Add a song</h1><p>Play the melody once with your right hand. Keyplay turns it into a song you can learn and score.</p>
+  const ed = myEditId ? mySongs().find(x => x.id === myEditId) : null; myEditId = null;
+  let bpm = ed?.bpm || 100, m = null, on = false, t0 = 0, rec = [], items = ed ? songItems(ed.notes) : null, pickup = ed?.pickup || 0, sel = -1, r = null;
+  const open = new Map(), spb = () => 60 / bpm;
+  h(`<div class="kicker">My songs</div><h1>${ed ? "Edit song" : "Add a song"}</h1>${ed ? "" : `<p>Play the melody once with your right hand. Keyplay turns it into a song you can learn and score.</p>`}
     <div class="card addsong"><label>Name <input id="sname" maxlength="40" placeholder="My song"></label>
       <div class="arow"><span>Tempo</span><div class="seg" id="tempo">${[60, 80, 100, 120].map(b => `<button data-b="${b}" class="${b === bpm ? "on" : ""}">${b}</button>`).join("")}</div></div>
-      <p class="muted" style="margin:0">4 clicks, then play along with the click. Press Stop when you're done.</p>
-      <div class="row" style="justify-content:center;gap:10px"><button class="btn" id="go">Record</button></div>
-      <div class="rollwrap" id="rw" hidden><canvas id="roll" width="700" height="170"></canvas></div>
-      <div class="row" id="after" style="justify-content:center;gap:10px" hidden><button class="btn ghost" id="hear">Hear it</button><button class="btn coral" id="save">Save song</button></div></div>
+      <p class="muted" style="margin:0" id="rechelp">${ed ? "Record again to replace all notes, or fix single notes below." : "4 clicks, then play along with the click. Press Stop when you're done."}</p>
+      <div class="row" style="justify-content:center;gap:10px"><button class="btn" id="go">${ed ? "Record again" : "Record"}</button></div>
+      <div id="edit" hidden>
+        <div class="rollwrap"><canvas id="roll" width="700" height="170"></canvas></div>
+        <p class="muted" style="margin:8px 0 6px;text-align:center">Tap a note to fix it. While a note is picked, play a key to change it.</p>
+        <div class="edtoks" id="toks"></div>
+        <div class="edbar" id="edbar"><button data-a="down" title="Half step lower">− ½ step</button><button data-a="up" title="Half step higher">+ ½ step</button><button data-a="short">Shorter</button><button data-a="long">Longer</button><button data-a="rest">Rest ⇄ note</button><button data-a="add">Add after</button><button data-a="del" class="dang">Delete</button></div>
+        <div class="row" style="justify-content:center;gap:10px;margin-top:12px"><button class="btn ghost" id="hear">Hear it</button><button class="btn coral" id="save">${ed ? "Save changes" : "Save song"}</button></div>
+      </div></div>
     <div class="feedback" id="fb"></div>`);
+  if(ed) $("#sname").value = ed.title;
   fitKeys(48, 72);
-  screenEl.querySelectorAll("#tempo button").forEach(b => b.onclick = () => { if(on) return; bpm = +b.dataset.b; screenEl.querySelectorAll("#tempo button").forEach(x => x.classList.toggle("on", x === b)); });
+  screenEl.querySelectorAll("#tempo button").forEach(b => b.onclick = () => { if(on) return; bpm = +b.dataset.b; screenEl.querySelectorAll("#tempo button").forEach(x => x.classList.toggle("on", x === b)); if(items) redraw(); });
+  const song = () => { const notes = itemsToNotes(items), sq = parseSong(notes); return { id: "preview", title: "preview", bpm, beats: 4, notes, pickup, ...(sq.length ? guessKey(sq) : {}) }; };
+  const redraw = () => {
+    $("#edit").hidden = false;
+    $("#toks").innerHTML = items.map((x, i) => `<button class="et${x.n === null ? " rest" : ""}${i === sel ? " on" : ""}" data-i="${i}"><b data-notr>${x.n === null ? "rest" : nm(x.n)}</b><small>${LEN_NAME[x.d] || x.d}</small></button>`).join("");
+    screenEl.querySelectorAll("#toks .et").forEach(b => b.onclick = () => { const i = +b.dataset.i; sel = sel === i ? -1 : i; if(sel >= 0 && items[sel].n !== null) playNote(items[sel].n, 0.5); redraw(); });
+    $("#edbar").classList.toggle("off", sel < 0);
+    setHints(sel >= 0 && items[sel].n !== null ? [items[sel].n] : []);
+    r?.stop(); const s = song(); r = listenRoll($("#roll"), s);
+    fb("", `${items.filter(x => x.n !== null).length} notes · ${s.key || ""} · ${bpm} BPM`); };
+  const lenStep = (d, k) => { const i = LEN_STEPS.findIndex(v => v >= d); return LEN_STEPS[Math.max(0, Math.min(LEN_STEPS.length - 1, (i < 0 ? LEN_STEPS.length - 1 : i) + k))]; };
+  screenEl.querySelectorAll("#edbar button").forEach(b => b.onclick = () => { if(sel < 0) return; const x = items[sel], a = b.dataset.a;
+    if(a === "up" && x.n !== null) x.n = Math.min(96, x.n + 1);
+    if(a === "down" && x.n !== null) x.n = Math.max(24, x.n - 1);
+    if(a === "short") x.d = lenStep(x.d, -1);
+    if(a === "long") x.d = lenStep(x.d, 1);
+    if(a === "rest") x.n = x.n === null ? (items.slice(0, sel).reverse().find(y => y.n !== null)?.n ?? 60) : null;
+    if(a === "add"){ items.splice(sel + 1, 0, { n: x.n ?? 60, d: x.d }); sel++; }
+    if(a === "del"){ items.splice(sel, 1); sel = Math.min(sel, items.length - 1); if(!items.length){ items = null; $("#edit").hidden = true; return; } }
+    if((a === "up" || a === "down" || a === "add") && items[sel].n !== null) playNote(items[sel].n, 0.5);
+    redraw(); });
   const stop = () => { on = false; m?.stop(); const now = ctx.currentTime; open.forEach(x => { x.d = now - t0 - x.t; }); open.clear(); $("#go").textContent = "Record again";
     if(rec.length < 4){ fb("bad", "Play at least 4 notes. Try again."); return; }
-    made = toSong(rec, bpm); if(!made){ fb("bad", "Nothing recorded. Try again."); return; }
-    const s = { id: "preview", title: "preview", bpm, beats: 4, ...made }; $("#rw").hidden = false; $("#after").hidden = false;
-    const r = listenRoll($("#roll"), s); $("#hear").onclick = () => { audio(); r.play(); };
-    fb("good", `${songSeq(s).length} notes · ${made.key} · ${bpm} BPM. Hear it, then save.`); };
+    const made = toSong(rec, bpm); if(!made){ fb("bad", "Nothing recorded. Try again."); return; }
+    items = songItems(made.notes); pickup = made.pickup; sel = -1; redraw(); };
   $("#go").onclick = () => { if(on){ stop(); return; }
-    rec = []; open.clear(); made = null; on = true; t0 = 0; $("#rw").hidden = true; $("#after").hidden = true; $("#go").textContent = "Stop"; fb("", "Get ready: 4 clicks…");
+    rec = []; open.clear(); on = true; t0 = 0; sel = -1; r?.stop(); $("#edit").hidden = true; $("#go").textContent = "Stop"; fb("", "Get ready: 4 clicks…");
     m = metro(bpm, { beats: 4, onBeat: (b, at) => { if(b === 4){ t0 = at - 4 * spb(); fb("", "Play now. Press Stop when you're done."); } } }); };
-  $("#save").onclick = () => { if(!made) return; const p = load(); p.mySongs = p.mySongs || [];
-    const s = { id: "my" + Date.now().toString(36), title: ($("#sname").value.trim() || `My song ${p.mySongs.length + 1}`).slice(0, 40), bpm, beats: 4, ...made };
-    p.mySongs.push(s); save(p); const added = addMySong(s); startLesson("song:" + added.id); };
-  this.onNote = (n, v) => { if(!on) return; if(!t0){ return; } const x = { n, v, t: ctx.currentTime - t0, d: spb() }; rec.push(x); open.set(n, x); };
+  $("#hear").onclick = () => { audio(); sel = -1; redraw(); r.play(); };
+  $("#save").onclick = () => { if(!items?.length) return; const p = load(); p.mySongs = p.mySongs || []; const sg = song();
+    const s = { id: ed ? ed.id : "my" + Date.now().toString(36), title: ($("#sname").value.trim() || `My song ${p.mySongs.length + 1}`).slice(0, 40), bpm, beats: 4, notes: sg.notes, pickup, key: sg.key, flat: sg.flat };
+    const i = p.mySongs.findIndex(x => x.id === s.id); if(i >= 0) p.mySongs[i] = s; else p.mySongs.push(s); save(p); const added = addMySong(s); startLesson("song:" + added.id); };
+  this.onNote = (n, v) => {
+    if(!on){ if(items && sel >= 0){ items[sel].n = n; redraw(); } return; }
+    if(!t0) return; const x = { n, v, t: ctx.currentTime - t0, d: spb() }; rec.push(x); open.set(n, x); };
   const off = n => { const x = open.get(n); if(x && on){ x.d = ctx.currentTime - t0 - x.t; open.delete(n); } }; releaseHooks.add(off);
-  this.cleanup = () => { m?.stop(); clearLater(); releaseHooks.delete(off); };
+  if(items) redraw();
+  this.cleanup = () => { m?.stop(); r?.stop(); clearLater(); setHints([]); releaseHooks.delete(off); };
 } }];
 function deleteMySong(id){ const p = load(); p.mySongs = (p.mySongs || []).filter(s => s.id !== id); if(p.songs) delete p.songs[id]; save(p);
   const i = SONGS.findIndex(s => s.id === id); if(i >= 0) SONGS.splice(i, 1); delete LESSONS["song:" + id]; }
@@ -4369,7 +4419,8 @@ showSongs = function(){
   let g = [...screenEl.querySelectorAll(".stages")].find(x => x.querySelector("h2")?.textContent === SONG_LEVELS[4]);
   if(!g){ g = document.createElement("div"); g.className = "stages"; g.innerHTML = `<h2>${SONG_LEVELS[4]}</h2>`; screenEl.appendChild(g); }
   g.querySelectorAll("[data-song]").forEach(c => { const x = document.createElement("button"); x.className = "mydel"; x.setAttribute("aria-label", "Delete"); x.title = "Delete"; x.textContent = "×";
-    x.onclick = e => { e.stopPropagation(); if(x.classList.contains("sure")){ deleteMySong(c.dataset.song); showSongs(); } else { x.classList.add("sure"); x.textContent = "Delete?"; } }; c.appendChild(x); });
+    x.onclick = e => { e.stopPropagation(); if(x.classList.contains("sure")){ deleteMySong(c.dataset.song); showSongs(); } else { x.classList.add("sure"); x.textContent = "Delete?"; } }; c.appendChild(x);
+    const e = document.createElement("button"); e.className = "myedit"; e.setAttribute("aria-label", "Edit"); e.title = "Edit"; e.textContent = "Edit"; e.onclick = ev => { ev.stopPropagation(); editMySong(c.dataset.song); }; c.appendChild(e); });
   const a = document.createElement("div"); a.className = "card stagecard open addcard"; a.innerHTML = `<span class="n">+</span><span class="sinfo"><b>Add a song</b><span>Play any melody once and practise it here</span></span>`;
   a.onclick = () => startLesson("addsong"); g.appendChild(a); translateTree?.(g);
 };
