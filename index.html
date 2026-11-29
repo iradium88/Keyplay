@@ -416,6 +416,13 @@ body.songrun .footer{visibility:hidden}
 .qbtn{width:22px;height:22px;border-radius:50%;border:1.5px solid var(--line);background:var(--card);color:var(--muted);font-weight:700;font-size:13px;margin-left:8px;cursor:pointer;vertical-align:middle;padding:0}
 .scorecard .songstat{margin:6px 0 0;font-weight:600}
 .scorecard .songstat .dt.g{background:var(--good)}.scorecard .songstat .dt.y{background:var(--early)}.scorecard .songstat .dt.l{background:var(--late)}.scorecard .songstat .dt.b{background:var(--bad)}
+/* songs: no duplicate navigation */
+body.songpg .lessonbar .progress{visibility:hidden}
+body.songpg .kbbar{display:none}
+body.songplay .footer{display:none}
+body.songplay.songdone .footer{display:flex}
+body.songplay .footer #back{display:none}
+body.songplay .footer #next{flex:1}
 </style>
 </head>
 <body>
@@ -821,7 +828,7 @@ new MutationObserver(ms => { if(LANG === "en") return; for(const m of ms){ if(m.
 document.addEventListener("DOMContentLoaded", applyLang);
 applyLang();
 
-const APP_VERSION = "0.6.4"; // set by build.py from src/VERSION
+const APP_VERSION = "0.6.5"; // set by build.py from src/VERSION
 function h(html){ const hn = document.getElementById("hnav"); if(hn) hn.innerHTML = ""; screenEl.innerHTML = html; return screenEl; }
 // optional link on the right of the logo row (set after h())
 function headerNav(html){ const hn = document.getElementById("hnav"); hn.innerHTML = html; translateTree(hn); return hn; }
@@ -2241,6 +2248,7 @@ function go(i){
   // from Stage 2 on, keep a playable piano on screen as a reference, unless the screen is about hands or is an intro/summary
   document.body.classList.toggle("kbref", !current.keys && parseInt(lid) >= 2 && !current.noKb && !screenEl.querySelector(".handpic, .side-hand"));
   if(document.body.classList.contains("kbref") && current.labels === undefined) document.body.classList.add("labels");
+  document.body.classList.toggle("songpg", lessonId.startsWith("song:"));
   pushNav({ v: "lesson", id: lessonId, i });
 }
 // browser / phone back button walks back through screens
@@ -3927,14 +3935,15 @@ S.songTimed = (s, o) => ({ keys: true, render(){
   h(`<div class="sgt" id="sgt" data-st="ready">${songSteps()}<h1>${s.title}</h1>${tip ? `<p class="sg-ready">Play each note as it reaches the line.</p>` : ""}
     <div class="rollwrap"><canvas id="roll" width="700" height="190"></canvas></div>
     <div class="sg-done scorecard" id="scorecard"></div><div class="feedback sg-done" id="fb"></div>
-    <div class="row sg-ready sg-done" style="justify-content:center;gap:10px;margin-top:12px"><button class="btn ghost sg-ready" id="hear">Hear it</button><button class="btn" id="go">Start</button></div>
+    <div class="row sg-ready sg-done" style="justify-content:center;gap:10px;margin-top:12px"><button class="btn" id="go">Start</button></div>
     <div class="row sg-run" style="justify-content:center;gap:10px;margin-top:12px"><button class="btn ghost" id="restart">Restart</button><button class="btn" id="pause">Pause</button></div>
     <div class="sg-ready sg-done setwrap"><button class="setchip" id="setc" aria-expanded="false"></button>
       <div class="setpanel" id="setp" hidden><div class="speedrow"><span class="muted">Speed</span><button class="spbtn" id="slower" aria-label="Slower">−</button><b id="spd">${Math.round(speed * 100)}%</b><button class="spbtn" id="faster" aria-label="Faster">+</button></div>
       <div class="speedrow"><button class="clickbtn" id="clk" aria-pressed="true">Metronome on</button><button class="clickbtn" id="lit" aria-pressed="true">Highlight keys on</button></div></div></div>
     <div class="sg-ready bestl" id="bestl"></div></div>${footer("Continue")}`); wireFooter(); wireSteps();
-  const setSt = st => { $("#sgt").dataset.st = st; document.body.classList.toggle("songrun", st === "run"); };
-  const chip = () => { const c = $("#setc"); if(c) c.innerHTML = `${Math.round(speed * 100)}% · Metronome ${clickOn() ? "on" : "off"} · Highlight keys ${lights ? "on" : "off"} <i>▾</i>`; };
+  const setSt = st => { $("#sgt").dataset.st = st; document.body.classList.toggle("songrun", st === "run"); document.body.classList.toggle("songdone", st === "done"); };
+  document.body.classList.add("songplay");
+  const chip = () => { const c = $("#setc"); if(c) c.innerHTML = `<span aria-hidden="true">⚙</span> ${Math.round(speed * 100)}%`; c.setAttribute("aria-label", "Settings: speed, metronome, highlight keys"); };
   $("#setc").onclick = () => { const pn = $("#setp"), open = pn.hidden; pn.hidden = !open; $("#setc").setAttribute("aria-expanded", open); };
   fitKeys(lo, hi);
   const cv = $("#roll"), g = cv.getContext("2d"), css = getComputedStyle(document.body), W = cv.width, H = cv.height;
@@ -3986,7 +3995,7 @@ S.songTimed = (s, o) => ({ keys: true, render(){
   $("#lit").onclick = () => { if(run) return; lights = !lights; const p = load(); p.songLights = lights; save(p); document.body.classList.toggle("labels", lights); if(!lights) setHints([]);
     setSpeed(load().songSpeed?.[s.id + (lights ? ":l" : ":f")] || (lights ? 0.7 : 1)); showLit(); showBest(); draw(); }; showLit();
   $("#slower").onclick = () => step(-1); $("#faster").onclick = () => step(1); setSpeed(speed);
-  $("#hear").onclick = () => { if(run) return; clearLater(); cancelAnimationFrame(raf); demo = ctx.currentTime + 0.05; after(50, () => playSeq(sq.map(x => ({ n: x.n, at: x.at, d: x.d })), bpm)); draw(); };
+  if($("#hear")) $("#hear").onclick = () => { if(run) return; clearLater(); cancelAnimationFrame(raf); demo = ctx.currentTime + 0.05; after(50, () => playSeq(sq.map(x => ({ n: x.n, at: x.at, d: x.d })), bpm)); draw(); };
   $("#go").onclick = () => { cancelAnimationFrame(raf); m?.stop(); clearLater(); demo = null; res = []; fb("", ""); setSt("run"); $("#setp").hidden = true; if(tip){ const p = load(); p.songTipSeen = true; save(p); }
     m = metro(bpm, { beats: bb, total: 4 + Math.ceil(endBeat) + 1, silent: b => b >= 4 && !clickOn() }); run = { start: m.t0 + 4 * spb };
     countBadge(run.start, 4, spb, screenEl.querySelector(".rollwrap")); $("#go").textContent = "Try again"; $("#pause").textContent = "Pause"; draw(); };
@@ -4003,7 +4012,7 @@ S.songTimed = (s, o) => ({ keys: true, render(){
     if(best >= 0 && Math.abs(bd) < Math.max(0.3, spb * 0.45)){ res[best] = { d: bd }; flash(n, Math.abs(bd) < 0.09 ? "ok" : "no"); }
     else flash(n, "no");
     stat(); };
-  this.cleanup = () => { cancelAnimationFrame(raf); m?.stop(); clearLater(); setHints([]); document.body.classList.remove("songrun"); };
+  this.cleanup = () => { cancelAnimationFrame(raf); m?.stop(); clearLater(); setHints([]); document.body.classList.remove("songrun", "songdone", "songplay"); };
   this.auto = () => { $("#go").click(); sq.forEach(x => after((run.start + x.at * spb - ctx.currentTime) * 1000, () => { press(x.n); release(x.n); })); };
 } });
 // step pills on every song page: jump straight to any step (skip listening or note-by-note)
