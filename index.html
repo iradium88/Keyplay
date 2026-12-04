@@ -946,7 +946,7 @@ new MutationObserver(ms => { if(LANG === "en") return; for(const m of ms){ if(m.
 document.addEventListener("DOMContentLoaded", applyLang);
 applyLang();
 
-const APP_VERSION = "0.8.37"; // set by build.py from src/VERSION
+const APP_VERSION = "0.8.38"; // set by build.py from src/VERSION
 function h(html){ const hn = document.getElementById("hnav"); if(hn) hn.innerHTML = ""; screenEl.innerHTML = html; return screenEl; }
 // optional link on the right of the logo row (set after h())
 function headerNav(html){ const hn = document.getElementById("hnav"); hn.innerHTML = html; translateTree(hn); return hn; }
@@ -2886,7 +2886,7 @@ S.summary = (id, title, bullets, nextId) => ({ noKb: true, render(){ const r = R
 const COURSE = [
   { title: "Sound", lessons: STAGE1 },
   { title: "Foundations", lessons: [["2.1","The keyboard map"],["2.2","Connect your keyboard"],["2.3","Hands and fingers"],["2.4","Pulse and tempo"],["2.5","Note lengths"],["2.6","Five-finger position"],["2.7","First tunes"],["2.8","Sharps and flats"],["2.9","First hands together"]] },
-  { title: "Rhythm and reading", lessons: [["3.1","Bars and time signatures"],["3.2","Rests"],["3.3","Eighth notes"],["3.4","Dots and ties"],["3.5","Treble clef"],["3.6","Bass clef"],["3.7","Grand staff"],["3.8","Sight-reading"],["3.9","Dynamics"],["3.10","More rhythm"]] },
+  { title: "Rhythm and reading", lessons: [["3.1","Reading music and bars"],["3.2","Rests"],["3.3","Eighth notes"],["3.4","Dots and ties"],["3.5","Treble clef"],["3.6","Bass clef"],["3.7","Grand staff"],["3.8","Sight-reading"],["3.9","Dynamics"],["3.10","More rhythm"]] },
   { title: "Scales and keys", lessons: [["4.1","The major scale formula"],["4.2","First scales"],["4.3","Scale degrees"],["4.4","Sharp keys"],["4.5","Flat keys"],["4.6","Circle of fifths"],["4.7","All 12 major scales"],["4.8","Minor keys"],["4.9","Pentatonic and blues"]] },
   { title: "Intervals and ear", lessons: [["5.1","Interval sizes"],["5.2","Interval qualities"],["5.3","Intervals by ear"],["5.4","Scale degrees by ear"],["5.5","Melodic dictation"],["5.6","Rhythm dictation"]] },
   { title: "Chords and harmony", lessons: [["6.1","Triads"],["6.2","Chord quality by ear"],["6.3","Inversions"],["6.4","Chords in a key"],["6.5","Common progressions"],["6.6","Minor-key harmony"],["6.7","Seventh chords"],["6.8","Accompaniment patterns"],["6.9","Cadences and function"],["6.10","Harmonizing a melody"]] },
@@ -3170,8 +3170,14 @@ const demoPat = (pat, bpm = 80, beats = 4) => { const m = metro(bpm, { beats, to
   after((m.t0 + beats * 60 / bpm - ctx.currentTime) * 1000, () => playSeq(items, bpm)); };
 
 NEWL["3.1"] = [
-  S.intro(3, "Bars and time signatures", "Beats come in groups."),
-  S.info("Bars", "Music is written on five lines, the staff. Bar lines split the beats into groups.", { staff: { time: "4/4", notes: q4(8), bars: [4] } }),
+  S.intro(3, "Reading music", "First the page, then the beat."),
+  S.info("The staff", "Music is written on five lines called the staff. Each note sits on a line or in a space between two lines. The curly sign at the start is a clef: more on it in 3.5.", { staff: { notes: [64, 65, 67, 69, 71, 72, 74, 76, 77].map(n => ({ n, d: "q" })) }, play: () => playSeq(melody([64, 65, 67, 69, 71, 72, 74, 76, 77], 0.5), 110), playLabel: "Hear them, low to high" }),
+  S.info("Higher on the page, higher in sound", "Read left to right, like text. A note that sits higher on the staff sounds higher.", { staff: { notes: [60, 62, 64, 65, 67, 65, 64, 62].map(n => ({ n, d: "q" })) }, keys: true, labels: true, fit: [60, 72], play: () => playSeq(melody([60, 62, 64, 65, 67, 65, 64, 62], 0.5), 110), playLabel: "Hear it go up, then down" }),
+  S.quiz("Which note sounds higher?", ["The first", "The second"], 1, "Right. It sits higher on the staff.", "Look at where each note sits: the higher one on the page sounds higher.", { staff: { notes: [{ n: 64, d: "h" }, { n: 72, d: "h" }] }, play: () => playSeq([{ n: 64, at: 0, d: 1 }, { n: 72, at: 1.2, d: 1 }], 90) }),
+  S.info("The shape shows the length", "Remember the boxes from 2.5? On the staff, the note's shape shows how long it lasts. Filled with a stem: quarter, 1 beat. Hollow with a stem: half, 2 beats. Hollow with no stem: whole, 4 beats.", { staff: { notes: [{ n: 71, d: "q" }, { n: 71, d: "q" }, { n: 71, d: "h" }, { n: 71, d: "w" }] }, play: () => demoPat([1, 1, 2, 4]) }),
+  S.quiz("How long is this note?", ["1 beat", "2 beats", "4 beats"], 1, "Yes. Hollow with a stem: a half note, 2 beats.", "Hollow with a stem is a half note.", { staff: { notes: [{ n: 71, d: "h" }] } }),
+  S.quiz("And this one?", ["1 beat", "2 beats", "4 beats"], 2, "Yes. Hollow, no stem: a whole note, 4 beats.", "No stem and hollow is a whole note.", { staff: { notes: [{ n: 71, d: "w" }] } }),
+  S.info("Bars", "Now the beat. Bar lines are the upright lines. They cut the music into groups of beats called bars. Here each bar holds 4 beats.", { staff: { time: "4/4", notes: q4(8), bars: [4] }, play: () => metro(90, { beats: 4, total: 8 }) }),
   S.info("4/4", "Top: 4 beats in each bar. Bottom 4: each beat is a quarter note.", { staff: { time: "4/4", notes: q4(4) }, play: () => metro(90, { beats: 4, total: 8 }) }),
   S.info("3/4", "3 beats in each bar. Like a waltz.", { staff: { time: "3/4", notes: q4(6), bars: [3] }, play: () => metro(110, { beats: 3, total: 9 }) }),
   S.info("2/4", "2 beats in each bar. Like a march.", { staff: { time: "2/4", notes: q4(4), bars: [2] }, play: () => metro(100, { beats: 2, total: 8 }) }),
@@ -3179,7 +3185,7 @@ NEWL["3.1"] = [
   S.rhythm({ title: "Play in 3/4", line: "The first click of each bar is higher. Play on every click.", pattern: [1, 1, 1, 1, 1, 1], beats: 3, bpm: 90, staff: patStaff([1, 1, 1, 1, 1, 1], "3/4") }),
   S.ear({ title: "Count the beats", line: "Listen for the high click. Which time?", labels: ["2/4", "3/4", "4/4"],
     rounds: () => shuffle([0, 1, 2, 1, 2, 0]).map(a => ({ play: () => metro(110, { beats: a + 2, total: (a + 2) * 3 }), answer: a })) }),
-  S.summary("3.1", "You can count bars", ["Bar lines group the beats", "Top number = beats per bar", "4/4, 3/4 and 2/4"], "3.2"),
+  S.summary("3.1", "You can read the basics", ["The staff: lines and spaces, higher means higher", "Shape shows length", "Bar lines group the beats", "Top number = beats per bar", "4/4, 3/4 and 2/4"], "3.2"),
 ];
 
 NEWL["3.2"] = [
