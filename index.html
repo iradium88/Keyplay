@@ -848,7 +848,9 @@ document.addEventListener("keydown", e => {
   // PC shortcuts (none use the note letters A W S E D F T G Y H U J K):
   // Enter / → = Continue · Space = main action (Start, Play, Hear it) · R = retry · L = listen · ← / Backspace = Back
   // Esc = leave the lesson · Z / X = keyboard lower / higher · 1-7 = pick an answer
-  if(document.body.classList.contains("v-lesson") && SHORTCUTS[e.code]){ const r = SHORTCUTS[e.code](); if(r !== false){ e.preventDefault(); return; } }
+  // Enter works from the main and the number-pad Enter key (and keyboards that only report e.key)
+  const code = e.code === "NumpadEnter" || (e.key === "Enter" && !e.code) ? "Enter" : e.code;
+  if(document.body.classList.contains("v-lesson") && SHORTCUTS[code]){ const r = SHORTCUTS[code](); if(r !== false){ e.preventDefault(); return; } }
   // by physical key (e.code), so it also works with a Hebrew or other layout
   const i = KEYMAP.indexOf((e.code || "").replace(/^Key/, "").toLowerCase()); if(i < 0 || !/^Key/.test(e.code)) return;
   press(base + 12 + i);
@@ -942,7 +944,7 @@ new MutationObserver(ms => { if(LANG === "en") return; for(const m of ms){ if(m.
 document.addEventListener("DOMContentLoaded", applyLang);
 applyLang();
 
-const APP_VERSION = "0.8.31"; // set by build.py from src/VERSION
+const APP_VERSION = "0.8.32"; // set by build.py from src/VERSION
 function h(html){ const hn = document.getElementById("hnav"); if(hn) hn.innerHTML = ""; screenEl.innerHTML = html; return screenEl; }
 // optional link on the right of the logo row (set after h())
 function headerNav(html){ const hn = document.getElementById("hnav"); hn.innerHTML = html; translateTree(hn); return hn; }
