@@ -944,7 +944,7 @@ new MutationObserver(ms => { if(LANG === "en") return; for(const m of ms){ if(m.
 document.addEventListener("DOMContentLoaded", applyLang);
 applyLang();
 
-const APP_VERSION = "0.8.32"; // set by build.py from src/VERSION
+const APP_VERSION = "0.8.33"; // set by build.py from src/VERSION
 function h(html){ const hn = document.getElementById("hnav"); if(hn) hn.innerHTML = ""; screenEl.innerHTML = html; return screenEl; }
 // optional link on the right of the logo row (set after h())
 function headerNav(html){ const hn = document.getElementById("hnav"); hn.innerHTML = html; translateTree(hn); return hn; }
@@ -3105,14 +3105,16 @@ NEWL["2.6"] = [
 const ODE = [64, 64, 65, 67, 67, 65, 64, 62, 60, 60, 62, 64, 64, 62, 62];
 const MARY = [64, 62, 60, 62, 64, 64, 64, 62, 62, 62, 64, 67, 67];
 const TWINKLE = [60, 60, 67, 67, 69, 69, 67, 65, 65, 64, 64, 62, 62, 60];
+// right hand in C position: thumb on C ... little finger on G; A is a stretch of finger 5
+const FING_C = { 60: 1, 62: 2, 64: 3, 65: 4, 67: 5, 69: 5 }, fingC = seq => seq.map(n => FING_C[n]);
 NEWL["2.7"] = [
   S.intro(2, "First tunes", "Real songs with five fingers."),
-  S.follow("Ode to Joy", "Follow the lit keys.", { seq: ODE, names: true, labels: true, demo: true, bpm: 100, done: "That's Beethoven!" }),
-  S.follow("Ode to Joy, with the beat", "Play one note on each click.", { seq: ODE, names: true, beat: 72, done: "In time, too." }),
-  S.follow("Ode to Joy, no lights", "Read the names.", { kicker: "Practice", seq: ODE, names: true, lights: false, done: "From memory and names. Nice." }),
-  S.follow("Mary Had a Little Lamb", "Follow the lit keys.", { seq: MARY, names: true, labels: true, demo: true, bpm: 100 }),
-  S.follow("Twinkle Twinkle", "One stretch: finger 5 reaches to A.", { seq: TWINKLE, names: true, labels: true, demo: true, bpm: 100 }),
-  S.follow("Twinkle, no lights", "Read the names.", { kicker: "Practice", seq: TWINKLE, names: true, lights: false }),
+  S.follow("Ode to Joy", "Right hand, thumb on C. Follow the lit keys. The small number is the finger.", { seq: ODE, sub: fingC(ODE), hand: "R", names: true, labels: true, demo: true, bpm: 100, done: "That's Beethoven!" }),
+  S.follow("Ode to Joy, with the beat", "Right hand, thumb on C. Play one note on each click. The small number is the finger.", { seq: ODE, sub: fingC(ODE), hand: "R", names: true, beat: 72, done: "In time, too." }),
+  S.follow("Ode to Joy, no lights", "Read the names. Same fingers: thumb on C.", { kicker: "Practice", seq: ODE, sub: fingC(ODE), names: true, lights: false, done: "From memory and names. Nice." }),
+  S.follow("Mary Had a Little Lamb", "Right hand, thumb on C. The small number is the finger.", { seq: MARY, sub: fingC(MARY), hand: "R", names: true, labels: true, demo: true, bpm: 100 }),
+  S.follow("Twinkle Twinkle", "Right hand, thumb on C. One stretch: finger 5 moves from G up to A.", { seq: TWINKLE, sub: fingC(TWINKLE), hand: "R", names: true, labels: true, demo: true, bpm: 100 }),
+  S.follow("Twinkle, no lights", "Read the names. Same fingers as before.", { kicker: "Practice", seq: TWINKLE, sub: fingC(TWINKLE), names: true, lights: false }),
   S.summary("2.7", "You played three tunes", ["Ode to Joy", "Mary Had a Little Lamb", "Twinkle Twinkle"], "2.8"),
 ];
 
