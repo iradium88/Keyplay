@@ -944,7 +944,7 @@ new MutationObserver(ms => { if(LANG === "en") return; for(const m of ms){ if(m.
 document.addEventListener("DOMContentLoaded", applyLang);
 applyLang();
 
-const APP_VERSION = "0.8.35"; // set by build.py from src/VERSION
+const APP_VERSION = "0.8.36"; // set by build.py from src/VERSION
 function h(html){ const hn = document.getElementById("hnav"); if(hn) hn.innerHTML = ""; screenEl.innerHTML = html; return screenEl; }
 // optional link on the right of the logo row (set after h())
 function headerNav(html){ const hn = document.getElementById("hnav"); hn.innerHTML = html; translateTree(hn); return hn; }
@@ -3132,6 +3132,8 @@ NEWL["2.8"] = [
   S.quiz("A half step up from E is…", ["F", "F♯", "G"], 0, "Right. No black key between E and F, so the very next key is F.", "Find E, then take the very next key up. There is no black key between E and F.", { line: "Use the keyboard below.", keys: true, labels: true }),
   S.quiz("A whole step up from E is…", ["F", "F♯", "G"], 1, "Right. E to F is one half step, F to F♯ is another. Two half steps: F♯.", "A whole step is two half steps. Count two keys up from E, black keys too.", { keys: true, labels: true }),
   S.find({ title: "Up a half step", line: "Play the very next key up.", labels: true, rounds: 6, make: () => { const s = 55 + rint(14); return { prompt: `From ${nm(s)}`, lit: [s], ok: n => n === s + 1, show: [s + 1], bad: () => "The very next key, black or white." }; } }),
+  S.find({ title: "Down a half step", line: "Play the very next key down.", labels: true, rounds: 6, make: () => { const s = 57 + rint(14); return { prompt: `From ${nm(s, true)}`, lit: [s], ok: n => n === s - 1, show: [s - 1], bad: () => "The very next key down, black or white." }; } }),
+  S.find({ title: "Up a whole step", line: "Skip one key, going up.", labels: true, rounds: 6, make: () => { const s = 55 + rint(14); return { prompt: `From ${nm(s)}`, lit: [s], ok: n => n === s + 2, show: [s + 2], bad: () => "Two half steps up." }; } }),
   S.find({ title: "Down a whole step", line: "Skip one key, going down.", labels: true, rounds: 6, make: () => { const s = 52 + rint(18); return { prompt: `From ${nm(s, true)}`, lit: [s], ok: n => n === s - 2, show: [s - 2], bad: () => "Two half steps down." }; } }),
   S.find({ title: "Find the black key", line: "No names on the keys.", rounds: 6, timed: true, make: () => { const p = rnd([1, 3, 6, 8, 10]); const fl = coin(); return { prompt: `Play ${nm(p, fl)}`, ok: n => pc(n) === p, show: range(48, 72).filter(n => pc(n) === p), bad: n => `That's ${nm(n, fl)}.` }; } }),
   S.summary("2.8", "You know the black keys", ["Half step: the very next key", "Whole step: two half steps", "♯ is up, ♭ is down"], "2.9"),
