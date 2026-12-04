@@ -942,7 +942,7 @@ new MutationObserver(ms => { if(LANG === "en") return; for(const m of ms){ if(m.
 document.addEventListener("DOMContentLoaded", applyLang);
 applyLang();
 
-const APP_VERSION = "0.8.30"; // set by build.py from src/VERSION
+const APP_VERSION = "0.8.31"; // set by build.py from src/VERSION
 function h(html){ const hn = document.getElementById("hnav"); if(hn) hn.innerHTML = ""; screenEl.innerHTML = html; return screenEl; }
 // optional link on the right of the logo row (set after h())
 function headerNav(html){ const hn = document.getElementById("hnav"); hn.innerHTML = html; translateTree(hn); return hn; }
@@ -4647,7 +4647,7 @@ function dailyPlan(p = load(), max = 6){
   if(pick.length < 3){
     const pool = [];
     COURSE.forEach(c => c.lessons.forEach(([id]) => { if(!p[id]?.done || !LESSONS[id]) return;
-      LESSONS[id].forEach((sc, i) => { const k = `${id}.${i + 1}`; if(sc.keys && !pick.includes(k) && !(rv[k] && rv[k].due > t)) pool.push(k); }); }));
+      LESSONS[id].forEach((sc, i) => { const k = `${id}.${i + 1}`; if(sc.keys && /enableNext/.test(String(sc.render)) && !pick.includes(k) && !(rv[k] && rv[k].due > t)) pool.push(k); }); }));
     pool.sort((a, b) => (rv[a] ? 1 : 0) - (rv[b] ? 1 : 0) || ((hashS(a + t) % 997) - (hashS(b + t) % 997)));
     pick.push(...pool.slice(0, 3 - pick.length));
   }
