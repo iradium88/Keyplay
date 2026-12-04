@@ -535,6 +535,8 @@ body.v-lesson #go.recording::before{-webkit-mask:none;mask:none;width:12px;heigh
 .notesheet svg{display:block;max-width:100%}
 .notesheet .vf-stavenote.cur path,.notesheet .vf-stavenote.cur .vf-notehead *{fill:var(--coral);stroke:var(--coral)}
 .notesheet .vf-stavenote.done path,.notesheet .vf-stavenote.done .vf-notehead *{fill:var(--good);stroke:var(--good)}
+
+.evfing{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:8px}.evfing .fhand{margin:0}.evfing .fhand svg{max-height:84px}.evfing .toks{margin:0}
 </style>
 </head>
 <body>
@@ -944,7 +946,7 @@ new MutationObserver(ms => { if(LANG === "en") return; for(const m of ms){ if(m.
 document.addEventListener("DOMContentLoaded", applyLang);
 applyLang();
 
-const APP_VERSION = "0.8.36"; // set by build.py from src/VERSION
+const APP_VERSION = "0.8.37"; // set by build.py from src/VERSION
 function h(html){ const hn = document.getElementById("hnav"); if(hn) hn.innerHTML = ""; screenEl.innerHTML = html; return screenEl; }
 // optional link on the right of the logo row (set after h())
 function headerNav(html){ const hn = document.getElementById("hnav"); hn.innerHTML = html; translateTree(hn); return hn; }
@@ -2828,14 +2830,20 @@ S.jam = o => ({ keys: true, labels: o.labels, render(){
   this.auto = () => { if(!on) start(); const ns = range(base, base + 24).filter(n => scale.has(pc(n))); for(let i = 0; i < need + 2; i++) after(300 + i * 150, () => { const n = rnd(ns); press(n); release(n); }); };
 } });
 // timed evenness: play steady notes along a click, show spread
+// right-hand fingers for a white-key line: thumb on the lowest note of a 5-key window, shift the hand only when a note falls outside it
+function posFing(seq){ const wi = n => range(0, n).filter(x => !isBlack(x)).length - 1, ix = seq.map(wi);
+  const fit = (q, j) => { let c = 0; while(j + c < ix.length && ix[j + c] >= q && ix[j + c] <= q + 4) c++; return c; };
+  const best = (j, old) => range(ix[j] - 4, ix[j]).sort((x, y) => fit(y, j) - fit(x, j) || Math.abs(x - old) - Math.abs(y - old))[0];
+  let p = best(0, ix[0] - 2); return ix.map((i, j) => { if(i < p || i > p + 4) p = best(j, p); return i - p + 1; }); }
 // steady playing: 4-count countdown, then a line sweeps across marks; play as it hits each mark
 S.even = o => ({ keys: true, labels: o.labels, render(){
   const bpm = o.bpm || 80, sub = o.sub || 1, seq = o.seq, N = seq.length; let m = null, run = null, k = 0, hits = [], raf = 0;
   h(`${kick(o.kicker || "Practice")}<h1>${o.title}</h1><p>${o.line}</p>
     <div class="card evencard">
-      <canvas id="cv" width="700" height="110" style="background:none"></canvas>
-      <div class="evleg"><span><i class="mk"></i>Play here</span><span><i class="dt g"></i>On time</span><span><i class="dt y"></i>Early</span><span><i class="dt l"></i>Late</span></div>
+      <canvas id="cv" width="700" height="${o.fing ? 150 : 110}" style="background:none"></canvas>
+      <div class="evleg">${o.fing ? `<span><b>Top</b> note · <b>bottom</b> finger</span>` : ""}<span><i class="mk"></i>Play here</span><span><i class="dt g"></i>On time</span><span><i class="dt y"></i>Early</span><span><i class="dt l"></i>Late</span></div>
       <p class="muted" id="st" style="text-align:center;margin:6px 0 0">Play as the line hits each mark.</p></div>
+
     <div class="row" style="justify-content:center;margin-top:10px"><button class="btn" id="go">Start</button></div>
     <div class="cdslot" id="cdslot"></div><div class="feedback" id="fb"></div>${footer("Continue", false)}`); wireFooter();
   fitKeys(Math.min(...seq), Math.max(...seq));
@@ -2843,7 +2851,9 @@ S.even = o => ({ keys: true, labels: o.labels, render(){
   const W = cv.width, H = cv.height, pad = 30, span = (N - 1) || 1, X = beatsF => pad + beatsF / span * (W - 2 * pad);
   const col = d => Math.abs(d) < 0.06 ? themeColor("good") : themeColor(d < 0 ? "early" : "late");
   const draw = () => {
-    g.clearRect(0, 0, W, H); const mid = 55;
+    g.clearRect(0, 0, W, H); const mid = o.fing ? 75 : 55;
+    if(o.fing){ g.textAlign = "center"; for(let i = 0; i < N; i++){ const x = X(i), c = i === k ? css.getPropertyValue("--coral") : css.getPropertyValue("--ink");
+      g.fillStyle = c; g.font = "700 17px system-ui, sans-serif"; g.fillText(nm(seq[i], o.flat), x, 22); g.font = "800 15px system-ui, sans-serif"; g.fillText(String(o.fing[i]), x, H - 8); } }
     g.strokeStyle = css.getPropertyValue("--line") || themeColor("line"); g.lineWidth = 3; g.beginPath(); g.moveTo(pad, mid); g.lineTo(W - pad, mid); g.stroke();
     for(let i = 0; i < N; i++){ const on = i % sub === 0, x = X(i);   // tall mark = on the click, short = between clicks
       g.strokeStyle = i === k && run ? css.getPropertyValue("--coral") : css.getPropertyValue("--ink"); g.lineWidth = on ? 4 : 3;
@@ -2859,12 +2869,13 @@ S.even = o => ({ keys: true, labels: o.labels, render(){
     if(missed){ fb("bad", "The line passed some marks. Try again, one key per mark."); return; }
     const sd = Math.sqrt(hits.reduce((a, h) => a + h.d * h.d, 0) / hits.length) * 1000; const ok = sd < (o.limit || 90);
     $("#st").textContent = `Off by ${Math.round(sd)} ms on average.`; if(ok){ fb("good", sd < 40 ? "Very even!" : "Good and steady."); score(1, 1); enableNext(); } else fb("bad", "A bit uneven. Try again, play right on the marks."); };
+  const fshow = () => { if(!run) draw(); };
   draw();
-  $("#go").onclick = () => { m?.stop(); cancelAnimationFrame(raf); hits = []; k = 0; const spb = 60 / bpm;
+  $("#go").onclick = () => { m?.stop(); cancelAnimationFrame(raf); hits = []; k = 0; fshow(); const spb = 60 / bpm;
     m = metro(bpm, { beats: 4, total: 4 + Math.ceil(N / sub) + 1 }); run = run0 = { start: m.t0 + 4 * spb, step: spb / sub };
     countBadge(run.start, 4, spb, $("#cdslot")); setHints([seq[0]]); fb("", ""); $("#go").textContent = "Restart"; $("#st").textContent = "Play as the line hits each mark."; draw(); };
   this.onNote = n => { if(!run || k >= N) return; if(n !== seq[k]){ flash(n, "no"); return; }
-    hits.push({ i: k, d: ctx.currentTime - (run.start + k * run.step) }); k++; setHints(k < N ? [seq[k]] : []);
+    hits.push({ i: k, d: ctx.currentTime - (run.start + k * run.step) }); k++; setHints(k < N ? [seq[k]] : []); fshow();
     if(k >= N) finish(false); };
   this.cleanup = () => { m?.stop(); cancelAnimationFrame(raf); setHints([]); };
   this.auto = () => { $("#go").click(); seq.forEach((n, i) => after((run.start + i * run.step - ctx.currentTime) * 1000, () => { press(n); release(n); })); };
@@ -3141,12 +3152,12 @@ NEWL["2.8"] = [
 
 NEWL["2.9"] = [
   S.intro(2, "First hands together", "One hand holds, the other moves."),
-  S.follow("You: melody. App: left hand", "Play Ode to Joy. The left hand comes in under you.", { seq: ODE, names: true, labels: true, backing: { 0: [48], 4: [55], 8: [48], 12: [55], 14: [48] }, backDur: 2.2 }),
-  S.follow("Now the left hand", "Play the lit low keys. The app plays the tune.", { seq: [48, 55, 48, 55], labels: true, backMel: { 0: ODE.slice(0, 4), 1: ODE.slice(4, 8), 2: ODE.slice(8, 12), 3: ODE.slice(12) }, backBeat: 0.5, bpm: 90, fitExtra: [67] }),
-  S.follow("Take turns", "Left, right, left, right.", { seq: [48, 64, 55, 67, 48, 64, 55, 60], labels: true }),
-  S.follow("Hold and move", "Hold the low C. Play the right hand over it.", { seq: [48, 60, 62, 64, 65, 67], labels: true, done: "On a real keyboard you can hold both. Here, one at a time is fine." }),
+  S.follow("You: melody. App: left hand", "Right hand, thumb on C. Play Ode to Joy. The left hand comes in under you.", { seq: ODE, sub: fingC(ODE), hand: "R", names: true, labels: true, backing: { 0: [48], 4: [55], 8: [48], 12: [55], 14: [48] }, backDur: 2.2 }),
+  S.follow("Now the left hand", "Left hand: little finger (5) on the low C, thumb (1) on G. Play the lit keys. The app plays the tune.", { seq: [48, 55, 48, 55], names: true, sub: [5, 1, 5, 1], hand: "L", labels: true, backMel: { 0: ODE.slice(0, 4), 1: ODE.slice(4, 8), 2: ODE.slice(8, 12), 3: ODE.slice(12) }, backBeat: 0.5, bpm: 90, fitExtra: [67] }),
+  S.follow("Take turns", "Left, right, left, right. L is the left hand, R the right, the number is the finger.", { seq: [48, 64, 55, 67, 48, 64, 55, 60], fingers: ["L5", "R3", "L1", "R5", "L5", "R3", "L1", "R1"], labels: true }),
+  S.follow("Hold and move", "Left hand 5 holds the low C. Right hand plays C D E F G with fingers 1 to 5.", { seq: [48, 60, 62, 64, 65, 67], fingers: ["L5", "R1", "R2", "R3", "R4", "R5"], labels: true, done: "On a real keyboard you can hold both. Here, one at a time is fine." }),
   { keys: true, render(){ const steps = [0, 1, 2, 1, 0, 2, 3, 4, 3, 2, 1, 0]; const pick = []; let i = 2; for(let k = 0; k < 8; k++){ pick.push(CPOS[i]); i = Math.max(0, Math.min(4, i + rnd([-1, 1, 1, -1, 2, -2]))); } pick.push(60);
-    S.follow("A new tune", "Read the names, one note per click.", { kicker: "Stage check", seq: pick, names: true, lights: false, beat: 70, done: "A tune you'd never seen. Stage 2 done!" }).render.call(this); } },
+    S.follow("A new tune", "The keys won't light up this time. Read each note name below, find that key yourself and play it. Right hand, thumb on C: the small number is the finger. A click keeps the beat: one note per click.", { kicker: "Stage check", seq: pick, names: true, sub: fingC(pick), hand: "R", lights: false, beat: 70, done: "A tune you'd never seen. Stage 2 done!" }).render.call(this); } },
   S.summary("2.9", "Stage 2 complete!", ["You can find any note", "You can keep a steady beat", "You can play simple tunes in five-finger position"], "3.1"),
 ];
 
@@ -3237,8 +3248,8 @@ NEWL["3.7"] = [
   S.info("Two staves", "Top for the right hand, bottom for the left.", { staff: { grand: true, notes: [{ n: 64, d: "w" }], bass: [{ n: 48, d: "w" }] } }),
   S.info("Middle C in the middle", "The same key, written either way.", { staff: { grand: true, notes: [{ n: 60, d: "h", hl: true }, { d: "h", rest: true }], bass: [{ d: "h", rest: true }, { n: 60, d: "h", hl: true }] } }),
   S.quiz("Which hand plays the bottom staff?", ["Left", "Right"], 0, "Yes. Bass clef, left hand."),
-  S.follow("Hands take turns", "Follow the orange note.", { seq: PH1.map(e => e[1]), staff: grandPhrase(PH1), labels: true }),
-  S.follow("Read it", "No lights now.", { kicker: "Practice", seq: PH2.map(e => e[1]), staff: grandPhrase(PH2), lights: false }),
+  S.follow("Hands take turns", "Follow the orange note. L is the left hand, R the right, and the number is the finger.", { fingers: ["L5", "R3", "L1", "R5", "L5", "R3", "L1", "R1"], seq: PH1.map(e => e[1]), staff: grandPhrase(PH1), labels: true }),
+  S.follow("Read it", "No lights now. L is the left hand, R the right, the number is the finger.", { kicker: "Practice", fingers: ["L2", "R3", "R5", "L5", "R4", "R2", "L1", "R1"], seq: PH2.map(e => e[1]), staff: grandPhrase(PH2), lights: false }),
   S.summary("3.7", "You can read both hands", ["Treble on top, bass below", "Braced together: the grand staff", "Middle C can sit in either"], "3.8"),
 ];
 
@@ -3247,7 +3258,7 @@ function genPhrase(level){ const pool = level === 1 ? [60, 62, 64, 65, 67] : lev
   for(let k = 0; k < 8; k++){ out.push(pool[i]); const jump = level === 1 ? rnd([-1, 1]) : level === 2 ? rnd([-2, -1, 1, 2]) : rnd([-3, -2, -1, 1, 2, 3]); i = Math.max(0, Math.min(pool.length - 1, i + jump)); }
   return out; }
 const readScreen = (level, title, line, kickr) => ({ keys: true, render(){ const ph = genPhrase(level);
-  S.follow(title, line, { kicker: kickr, seq: ph, staff: { time: "4/4", notes: ph.map(n => ({ n, d: "q" })), bars: [4] }, lights: false, fitExtra: [55, 72], done: "Read and played on the first look." }).render.call(this); } });
+  S.follow(title, `Right hand. ${line} The numbers are fingers.`, { kicker: kickr, seq: ph, fingers: posFing(ph), hand: "R", staff: { time: "4/4", notes: ph.map(n => ({ n, d: "q" })), bars: [4] }, lights: false, fitExtra: [55, 72], done: "Read and played on the first look." }).render.call(this); } });
 NEWL["3.8"] = [
   S.intro(3, "Sight-reading", "Play music you've never seen."),
   S.info("Look ahead", "Read the next note while you play this one."),
@@ -3317,8 +3328,8 @@ NEWL["4.2"] = [
   S.follow("C major, left hand", "Finger 3 crosses over the thumb.", { seq: updown(scaleNotes(48, MAJOR)), fingers: updown(LH_C), hand: "L", labels: true }),
   scaleFollow("G", "G major, right hand", "Same fingers. Watch for F♯."),
   scaleFollow("F", "F major, right hand", "Thumb under after finger 4 here."),
-  S.even({ title: "C major in time", line: "One note per click, up and down.", seq: updown(scaleNotes(60, MAJOR)), bpm: 70 }),
-  S.even({ title: "A bit faster", line: "Same, at 95 BPM.", seq: updown(scaleNotes(60, MAJOR)), bpm: 95 }),
+  S.even({ title: "C major in time", line: "Right hand, thumb on C. One note per click, up and down.", seq: updown(scaleNotes(60, MAJOR)), bpm: 70, fing: updown([1, 2, 3, 1, 2, 3, 4, 5]), hand: "R" }),
+  S.even({ title: "A bit faster", line: "Same fingers, at 95 BPM.", seq: updown(scaleNotes(60, MAJOR)), bpm: 95, fing: updown([1, 2, 3, 1, 2, 3, 4, 5]), hand: "R" }),
   S.summary("4.2", "You can play three scales", ["Thumb tucks under after 3 (or 4)", "C, G and F major", "Even notes, steady tempo"], "4.3"),
 ];
 
@@ -3386,7 +3397,7 @@ NEWL["4.7"] = [
   S.info("Shape groups", "C G D A E all use fingers 1-2-3, 1-2-3-4-5.", { html: `<div class="toks">${["C", "G", "D", "A", "E"].map(x => `<span class="tok">${x}</span>`).join("")}</div>` }),
   S.info("Black-key starts", "B♭, E♭, A♭, D♭: thumb only on white keys.", { html: `<div class="toks">${["B♭", "E♭", "A♭", "D♭"].map(x => `<span class="tok">${x}</span>`).join("")}</div>` }),
   scaleFollow("E", "E major, right hand", "Four sharps."),
-  scaleFollow("Ab", "A♭ major", "Four flats.", { fingers: null, names: true }),
+  scaleFollow("Ab", "A♭ major", "Four flats. Right hand, finger 3 on A♭.", { fingers: null, names: true, sub: updown([3, 4, 1, 2, 3, 1, 2, 3]), hand: "R" }),
   S.find({ title: "Any key, up", line: "Play the scale from the lit key. Names are on.", labels: "all", rounds: 6, make: rr => { const k = ALLK[rr % ALLK.length]; const r = KEYROOT[k]; const sc = scaleNotes(r, MAJOR);
     return { prompt: `${KEYLABEL[k]} major`, lit: [r], seq: sc, show: sc, good: `${KEYLABEL[k]} major!` }; } }),
   S.summary("4.7", "You can play any major scale", ["One pattern, 12 keys", "Shape groups help fingering", "These join your daily review"], "4.8"),
@@ -3400,7 +3411,7 @@ NEWL["4.8"] = [
   S.info("Minor steps", "W H W W H W W. The half steps move to new places.", { keys: true, labels: true, fit: [57, 72], play: () => walk([57, 59, 60, 62, 64, 65, 67, 69]), playLabel: "Walk A minor", html: `<div class="toks">${["W", "H", "W", "W", "H", "W", "W"].map(x => `<span class="tok">${x}</span>`).join("")}</div>` + stepsSvg([57, 59, 60, 62, 64, 65, 67, 69], { counts: true }) }),
   S.listen("Three minors", "Raised means one half step higher. Tap each.", [["Natural", () => playSeq(melody(AMIN, 0.5), 110)], ["Harmonic: raised 7", () => playSeq(melody(AHAR, 0.5), 110)], ["Melodic: raised 6 and 7 going up", () => playSeq(melody(AMEL, 0.5), 110)]], "The raised 7th pulls hard back home."),
   S.ear({ title: "Major or minor?", labels: ["Major", "Minor"], rounds: () => shuffle([0, 1, 0, 1, 0, 1]).map(a => { const r = 55 + rint(6); return { play: () => playSeq(melody(scaleNotes(r, a ? NAT_MIN : MAJOR), 0.4), 120), answer: a }; }) }),
-  S.follow("A harmonic minor", "Watch the G♯.", { seq: updown(AHAR), names: true, labels: true, demo: true, bpm: 120 }),
+  S.follow("A harmonic minor", "Right hand, thumb on A. Watch the G♯.", { seq: updown(AHAR), sub: updown([1, 2, 3, 1, 2, 3, 4, 5]), hand: "R", names: true, labels: true, demo: true, bpm: 120 }),
   S.quiz("Relative minor of G major?", ["E minor", "D minor", "B minor"], 0, "Yes. 6th note of G major is E.", "Count to the 6th note of G major.", { line: "G major: G A B C D E F♯. The relative minor starts on 6." }),
   S.summary("4.8", "You can hear and play minor", ["Relative minor starts on 6", "W H W W H W W", "Harmonic raises 7, melodic raises 6 and 7"], "4.9"),
 ];
@@ -3409,13 +3420,13 @@ const CPENT = [60, 62, 64, 67, 69, 72], CBLUES = [60, 63, 65, 66, 67, 70, 72];
 NEWL["4.9"] = [
   S.intro(4, "Pentatonic and blues", "Five notes that always fit."),
   S.info("Pentatonic", "A major scale without 4 and 7: C D E G A.", { keys: true, labels: true, hints: CPENT, play: () => playSeq(melody(CPENT, 0.5), 110) }),
-  S.follow("C pentatonic", "Up and down.", { seq: updown(CPENT), names: true, labels: true }),
+  S.follow("C pentatonic", "Right hand, thumb on C. Up and down.", { seq: updown(CPENT), sub: updown([1, 2, 3, 1, 2, 3]), hand: "R", names: true, labels: true }),
   S.info("All the black keys", "Together they make a pentatonic too.", { keys: true, hints: [54, 56, 58, 61, 63], play: () => playSeq(melody([54, 56, 58, 61, 63, 66], 0.5), 110) }),
   S.info("Blues scale", "C E♭ F F♯ G B♭ C. That extra F♯ is the blue note.", { keys: true, labels: "all", hints: CBLUES, play: () => playSeq(melody(CBLUES, 0.5), 110) }),
-  S.follow("C blues", "Up and down.", { seq: updown(CBLUES), names: true, labels: "all", flat: true }),
-  S.jam({ title: "Try it with a band", line: "Play any lit keys. Everything fits.", chords: [[48, 52, 55], [53, 57, 60], [55, 59, 62], [48, 52, 55]], names: ["C", "F", "G", "C"], scale: CPENT, bpm: 100, need: 16 }),
+  S.follow("C blues", "Right hand, thumb on C. Up and down.", { seq: updown(CBLUES), sub: updown([1, 2, 3, 4, 1, 2, 3]), hand: "R", names: true, labels: "all", flat: true }),
+  S.jam({ title: "Try it with a band", line: "Play any lit keys. Everything fits.", chords: [[48, 52, 55], [53, 57, 60], [55, 59, 62], [48, 52, 55]], names: ["C", "F", "G", "C"], scale: CPENT, scaleName: "the C major pentatonic", bpm: 100, need: 16 }),
   { keys: true, render(){ const k = rnd(["G", "D", "F", "A"]); const sc = scaleNotes(KEYROOT[k], MAJOR);
-    S.even({ kicker: "Stage check", title: `${KEYLABEL[k]} major, eighth notes`, line: "Two notes per click at 80 BPM, up and down.", seq: updown(sc), bpm: 80, sub: 2, limit: 70 }).render.call(this); } },
+    S.even({ kicker: "Stage check", title: `${KEYLABEL[k]} major, eighth notes`, line: "Two notes per click at 80 BPM, up and down.", seq: updown(sc), bpm: 80, sub: 2, limit: 70, fing: RH_FING[k] ? updown(RH_FING[k]) : null, hand: RH_FING[k] ? "R" : undefined, flat: isFlatKey(k) }).render.call(this); } },
   S.summary("4.9", "Stage 4 complete!", ["Any major or minor scale", "Key signatures and the circle", "Pentatonic and blues"], "5.1"),
 ];
 
@@ -3599,9 +3610,9 @@ const ALB = (c) => [c[0], c[2], c[1], c[2]];
 NEWL["6.8"] = [
   S.intro(6, "Accompaniment patterns", "Ways to play chords under a tune."),
   S.listen("Four patterns", "Tap each.", [["Block", () => playSeq([0, 1, 2, 3].map(i => ({ ns: [48, 52, 55], at: i, d: 0.9 })), 100)], ["Broken", () => playSeq(melody([48, 52, 55, 52, 48, 52, 55, 52], 0.5), 100)], ["Alberti bass", () => playSeq(melody([48, 55, 52, 55, 48, 55, 52, 55], 0.5), 100)], ["Arpeggio", () => playSeq(melody([48, 52, 55, 60, 64, 60, 55, 52], 0.5), 100)]], "Same chord, different feel."),
-  S.follow("Alberti bass", "Low, high, middle, high.", { seq: [...ALB([48, 52, 55]), ...ALB([48, 53, 57]), ...ALB([47, 50, 55]), ...ALB([48, 52, 55])], names: true, labels: true }),
-  S.follow("With a tune on top", "Keep the pattern. The app plays the melody.", { seq: [...ALB([48, 52, 55]), ...ALB([48, 52, 55]), ...ALB([47, 50, 55]), ...ALB([48, 52, 55])], labels: true, backMel: { 0: [64, 64], 4: [65, 67], 8: [65, 62], 12: [60, 60] }, backBeat: 1, bpm: 90, fitExtra: [67] }),
-  S.follow("Broken chords", "C, F, G, C, broken upward.", { seq: [48, 52, 55, 48, 53, 57, 47, 50, 55, 48, 52, 55], names: true, labels: true }),
+  S.follow("Alberti bass", "Left hand: 5 on the low note, 1 on the top, 3 in the middle. Low, high, middle, high.", { group: 8, sub: Array(16).fill([5, 1, 3, 1]).flat(), hand: "L", seq: [...ALB([48, 52, 55]), ...ALB([48, 53, 57]), ...ALB([47, 50, 55]), ...ALB([48, 52, 55])], names: true, labels: true }),
+  S.follow("With a tune on top", "Left hand, same fingers: 5 1 3 1. The app plays the melody.", { sub: Array(16).fill([5, 1, 3, 1]).flat(), hand: "L", seq: [...ALB([48, 52, 55]), ...ALB([48, 52, 55]), ...ALB([47, 50, 55]), ...ALB([48, 52, 55])], names: true, labels: true, backMel: { 0: [64, 64], 4: [65, 67], 8: [65, 62], 12: [60, 60] }, backBeat: 1, bpm: 90, fitExtra: [67] }),
+  S.follow("Broken chords", "Left hand, 5 on the lowest note. C, F, G, C, broken upward.", { sub: [5, 3, 1, 5, 2, 1, 5, 3, 1, 5, 3, 1], hand: "L", seq: [48, 52, 55, 48, 53, 57, 47, 50, 55, 48, 52, 55], names: true, labels: true }),
   S.summary("6.8", "You can accompany", ["Block, broken, Alberti, arpeggio", "Keep the pattern as chords change", "The melody sits on top"], "6.9"),
 ];
 
@@ -3633,11 +3644,12 @@ NEWL["6.10"] = [
 S.artic = o => ({ keys: true, labels: o.labels, render(){
   const seq = o.seq; let k = 0, ev = [];
   h(`${kick(o.kicker || "Practice")}<h1>${o.title}</h1><p>${o.line}</p>
-    <div class="toks">${seq.map((n, i) => `<span class="tok" data-t="${i}">${nm(n)}</span>`).join("")}</div>
+    ${o.hand ? `<div class="cols fhand" id="fhand"></div>` : ""}
+    <div class="toks">${seq.map((n, i) => `<span class="tok" data-t="${i}">${nm(n)}${o.sub ? `<small>${o.sub[i]}</small>` : ""}</span>`).join("")}</div>
     <div class="row" style="justify-content:center;margin-top:10px"><button class="btn ghost" id="hear">Hear it</button></div>
     <div class="feedback" id="fb"></div>${footer("Continue", false)}`); wireFooter();
   fitKeys(Math.min(...seq), Math.max(...seq));
-  const show = () => { screenEl.querySelectorAll(".tok").forEach((t, i) => { t.classList.toggle("cur", i === k); t.classList.toggle("done", i < k); }); setHints(k < seq.length ? [seq[k]] : []); };
+  const show = () => { screenEl.querySelectorAll(".tok").forEach((t, i) => { t.classList.toggle("cur", i === k); t.classList.toggle("done", i < k); }); setHints(k < seq.length ? [seq[k]] : []); if(o.hand && o.sub && $("#fhand")) $("#fhand").innerHTML = handSvg(o.hand, k < seq.length ? [o.sub[k]] : [], 120); };
   $("#hear").onclick = () => { clearLater(); playSeq(seq.map((n, i) => ({ n, at: i * 0.5, d: o.mode === "legato" ? 0.55 : 0.15 })), 100); };
   show();
   const judge = () => { let ok = 0; for(let i = 0; i < ev.length; i++){ const e = ev[i], nx = ev[i + 1]; const len = (e.off || e.on + 0.05) - e.on;
@@ -3675,8 +3687,8 @@ NEWL["7.1"] = [
     hints: hanonCells(1), play: () => { setHints([]); playSeq(melody(hanonCells(3), 0.5), 120); } }),
   S.follow("Right hand: five fingers, mixed", "C position. Keep all five fingers over their keys.", { seq: [60, 64, 62, 65, 64, 67, 65, 62, 60], fingers: [1, 3, 2, 4, 3, 5, 4, 2, 1], hand: "R" }),
   S.follow("Play the climbing shape", "Play the lit key, row by row. Each row is the same shape, one key higher. Small number = which finger.", { seq: hanonCells(3), names: true, labels: true, group: 8, sub: hanonCells(3).map((_, i) => [1, 3, 4, 5, 5, 4, 3, 2][i % 8]), demo: true, demoBeat: 0.5, bpm: 120 }),
-  S.even({ title: "Even fingers", line: "Two keys per click: one on it, one halfway.", seq: HANON.concat([60]), bpm: 70, sub: 2 }),
-  S.even({ title: "Up one step", line: "Same shape from D.", seq: hanonCells(2).slice(8).concat([62]), bpm: 70, sub: 2 }),
+  S.even({ title: "Even fingers", line: "Right hand, thumb on C. Two keys per click: one on it, one halfway.", seq: HANON.concat([60]), bpm: 70, sub: 2, fing: [1, 2, 3, 4, 5, 4, 3, 2, 1], hand: "R" }),
+  S.even({ title: "Up one step", line: "Same shape and fingers, thumb on D.", seq: hanonCells(2).slice(8).concat([62]), bpm: 70, sub: 2, fing: [1, 2, 3, 4, 5, 4, 3, 2, 1], hand: "R" }),
   S.summary("7.1", "Your fingers are getting even", ["Patterns train every finger", "Same shape, moved up", "Two notes per click, steady"], "7.2"),
 ];
 
@@ -3684,21 +3696,22 @@ const CUP = scaleNotes(60, MAJOR), CLOWUP = scaleNotes(48, MAJOR);
 NEWL["7.2"] = [
   S.intro(7, "Scales hands together", "Two hands, one scale."),
   S.info("Parallel motion", "Both hands go the same way, an octave apart.", { play: () => playSeq(CUP.map((n, i) => ({ ns: [n, n - 12], at: i * 0.5, d: 0.5 })), 110) }),
-  S.follow("Parallel: you play right", "The app plays your left hand. With a MIDI keyboard, play both.", { seq: CUP, names: true, labels: true, backing: Object.fromEntries(CUP.map((n, i) => [i, [n - 12]])), backDur: 0.5 }),
-  S.follow("Parallel: you play left", "The app plays the right hand.", { seq: CLOWUP, names: true, labels: true, backing: Object.fromEntries(CLOWUP.map((n, i) => [i, [n + 12]])), backDur: 0.5 }),
+  S.follow("Parallel: you play right", "Right hand, thumb on C. The app plays your left hand. With a MIDI keyboard, play both.", { seq: CUP, sub: [1, 2, 3, 1, 2, 3, 4, 5], hand: "R", names: true, labels: true, backing: Object.fromEntries(CUP.map((n, i) => [i, [n - 12]])), backDur: 0.5 }),
+  S.follow("Parallel: you play left", "Left hand, little finger on C. The app plays the right hand.", { seq: CLOWUP, sub: [5, 4, 3, 2, 1, 3, 2, 1], hand: "L", names: true, labels: true, backing: Object.fromEntries(CLOWUP.map((n, i) => [i, [n + 12]])), backDur: 0.5 }),
   S.info("Contrary motion", "Start together, move apart like a mirror.", { play: () => playSeq(CUP.map((n, i) => ({ ns: [n, 120 - n], at: i * 0.5, d: 0.5 })), 110) }),
-  S.follow("Contrary: you play right", "The app mirrors you going down.", { seq: CUP, names: true, labels: true, backing: Object.fromEntries(CUP.map((n, i) => [i, [scaleNotes(48, MAJOR).reverse()[i] + 0]])), backDur: 0.5 }),
+  S.follow("Contrary: you play right", "Right hand, thumb on C. The app mirrors you going down.", { seq: CUP, sub: [1, 2, 3, 1, 2, 3, 4, 5], hand: "R", names: true, labels: true, backing: Object.fromEntries(CUP.map((n, i) => [i, [scaleNotes(48, MAJOR).reverse()[i] + 0]])), backDur: 0.5 }),
   S.summary("7.2", "You can play hands together", ["Parallel: same direction", "Contrary: mirror image", "The app holds the other hand on screen"], "7.3"),
 ];
 
+const ARP_F = [1, 2, 3, 1, 2, 3, 5, 3, 2, 1, 3, 2, 1];
 const ARP = (r, q = "maj") => [r, r + TRIAD[q][1], r + TRIAD[q][2], r + 12, r + 12 + TRIAD[q][1], r + 12 + TRIAD[q][2], r + 24];
 NEWL["7.3"] = [
   S.intro(7, "Arpeggios", "Chords spread out, one note at a time."),
   S.info("Wide thumb-under", "C E G C: the thumb crosses after finger 3.", { play: () => playSeq(melody(updown(ARP(48)), 0.5), 120) }),
-  S.follow("C major arpeggio", "Two octaves up and down.", { seq: updown(ARP(48)), names: true, labels: true, demo: true, bpm: 120 }),
-  S.follow("A minor arpeggio", "Same shape, minor chord.", { seq: updown(ARP(45, "min")).filter(n => n >= 45), names: true, labels: true, demo: true, bpm: 120 }),
-  S.follow("G major arpeggio", "Watch for B.", { seq: updown(ARP(43)), names: true, labels: true }),
-  S.even({ title: "Arpeggio in time", line: "Two notes per click.", seq: updown(ARP(48)), bpm: 66, sub: 2 }),
+  S.follow("C major arpeggio", "Right hand. Two octaves up and down.", { seq: updown(ARP(48)), sub: ARP_F, hand: "R", names: true, labels: true, demo: true, bpm: 120 }),
+  S.follow("A minor arpeggio", "Right hand. Same shape and fingers, minor chord.", { seq: updown(ARP(45, "min")), sub: ARP_F, hand: "R", names: true, labels: true, demo: true, bpm: 120 }),
+  S.follow("G major arpeggio", "Right hand, same fingers. Watch for B.", { seq: updown(ARP(43)), sub: ARP_F, hand: "R", names: true, labels: true }),
+  S.even({ title: "Arpeggio in time", line: "Right hand, same fingers as before. Two notes per click.", seq: updown(ARP(48)), bpm: 66, sub: 2, fing: ARP_F, hand: "R" }),
   S.summary("7.3", "You can play arpeggios", ["Chord notes, one by one", "Thumb crosses after 3", "Major and minor shapes"], "7.4"),
 ];
 
@@ -3706,11 +3719,11 @@ const FIVE = [60, 62, 64, 65, 67, 65, 64, 62, 60];
 NEWL["7.4"] = [
   S.intro(7, "Speed building", "Faster, a little at a time."),
   S.info("Tempo ladder", "Pass at one tempo, then add a few BPM."),
-  S.even({ title: "Rung 1: 80 BPM", line: "Two notes per click.", seq: FIVE, bpm: 80, sub: 2 }),
-  S.even({ title: "Rung 2: 92 BPM", line: "A little faster.", seq: FIVE, bpm: 92, sub: 2 }),
-  S.even({ title: "Rung 3: 104 BPM", line: "Faster again.", seq: FIVE, bpm: 104, sub: 2 }),
+  S.even({ title: "Rung 1: 80 BPM", line: "Right hand, thumb on C. Two notes per click.", seq: FIVE, bpm: 80, sub: 2, fing: [1, 2, 3, 4, 5, 4, 3, 2, 1], hand: "R" }),
+  S.even({ title: "Rung 2: 92 BPM", line: "A little faster.", seq: FIVE, bpm: 92, sub: 2, fing: [1, 2, 3, 4, 5, 4, 3, 2, 1], hand: "R" }),
+  S.even({ title: "Rung 3: 104 BPM", line: "Faster again.", seq: FIVE, bpm: 104, sub: 2, fing: [1, 2, 3, 4, 5, 4, 3, 2, 1], hand: "R" }),
   S.info("Short bursts", "Play a fast group, then rest. Your hand learns the shape."),
-  S.even({ kicker: "Practice", title: "Burst", line: "Four quick notes, four clicks of rest.", seq: [60, 62, 64, 65], bpm: 90, sub: 4, limit: 70 }),
+  S.even({ kicker: "Practice", title: "Burst", line: "Right hand, thumb on C. Four quick notes, four clicks of rest.", seq: [60, 62, 64, 65], bpm: 90, sub: 4, limit: 70, fing: [1, 2, 3, 4], hand: "R" }),
   S.summary("7.4", "You're getting faster", ["Climb in small steps", "Only speed up when it's even", "Short bursts teach the shape"], "7.5"),
 ];
 
@@ -3727,17 +3740,17 @@ NEWL["7.6"] = [
   S.intro(7, "Articulation", "Smooth or detached."),
   S.listen("Legato and staccato", "Tap both.", [["Legato: smooth", () => playSeq(FIVE.slice(0, 5).map((n, i) => ({ n, at: i * 0.5, d: 0.55 })), 100)], ["Staccato: short", () => playSeq(FIVE.slice(0, 5).map((n, i) => ({ n, at: i * 0.5, d: 0.12 })), 100)]], "Same notes, different touch."),
   S.info("Legato", "Hold each key until the next one sounds."),
-  S.artic({ title: "Play legato", line: "No gaps. On screen, tap the next key as you let go.", mode: "legato", seq: FIVE }),
+  S.artic({ title: "Play legato", line: "Right hand, thumb on C. No gaps. On screen, tap the next key as you let go.", mode: "legato", seq: FIVE, sub: [1, 2, 3, 4, 5, 4, 3, 2, 1], hand: "R" }),
   S.info("Staccato", "Short and bouncy. Let go right away. Shown as a dot over the note."),
-  S.artic({ title: "Play staccato", line: "Short, with little gaps.", mode: "staccato", seq: FIVE }),
+  S.artic({ title: "Play staccato", line: "Right hand, thumb on C. Short, with little gaps.", mode: "staccato", seq: FIVE, sub: [1, 2, 3, 4, 5, 4, 3, 2, 1], hand: "R" }),
   S.summary("7.6", "You control touch", ["Legato: connected", "Staccato: short and detached", "Measured from when you let go"], "7.7"),
 ];
 
 NEWL["7.7"] = [
   S.intro(7, "Evenness at speed", "Steady when it's fast."),
   S.info("Reading the chart", "Each mark is a note. Your dot lands where you played: left of the mark is early, right is late. Green is right on."),
-  S.even({ title: "100 BPM", line: "Two notes per click.", seq: updown(scaleNotes(60, MAJOR)), bpm: 100, sub: 2, limit: 70 }),
-  S.even({ title: "120 BPM", line: "Keep it even.", seq: FIVE.concat(FIVE.slice(1)), bpm: 120, sub: 2, limit: 70 }),
+  S.even({ title: "100 BPM", line: "Right hand, thumb on C. Two notes per click.", seq: updown(scaleNotes(60, MAJOR)), bpm: 100, sub: 2, limit: 70, fing: updown([1, 2, 3, 1, 2, 3, 4, 5]), hand: "R" }),
+  S.even({ title: "120 BPM", line: "Right hand, thumb on C. Keep it even.", seq: FIVE.concat(FIVE.slice(1)), bpm: 120, sub: 2, limit: 70, fing: [1, 2, 3, 4, 5, 4, 3, 2, 1, 2, 3, 4, 5, 4, 3, 2, 1], hand: "R" }),
   S.summary("7.7", "You can stay steady", ["Watch the drift chart", "Green dots are on time", "Even first, then fast"], "7.8"),
 ];
 
@@ -3745,9 +3758,9 @@ NEWL["7.8"] = [
   S.intro(7, "Voicing", "The melody louder than the chord."),
   S.listen("Hear the difference", "Tap both.", [["Flat: all equal", () => [55, 60, 64].forEach(n => { noteOnSound(n, 0.6); after(1200, () => noteOffSound(n)); })], ["Voiced: top louder", () => [[55, 0.3], [60, 0.3], [64, 1]].forEach(([n, v]) => { noteOnSound(n, v); after(1200, () => noteOffSound(n)); })]], "The top note sings out."),
   S.voice({ title: "Bring out the top", chords: [[55, 60, 64], [57, 60, 65], [55, 59, 62], [55, 60, 64]] }),
-  S.even({ kicker: "Stage check", title: "A study in time", line: "Scale up and down, two notes per click.", seq: updown(scaleNotes(55, MAJOR)), bpm: 84, sub: 2, limit: 75 }),
+  S.even({ kicker: "Stage check", title: "A study in time", line: "Right hand, thumb on G. Scale up and down, two notes per click.", seq: updown(scaleNotes(55, MAJOR)), bpm: 84, sub: 2, limit: 75, fing: updown(RH_FING.G), hand: "R" }),
   S.dyn({ kicker: "Stage check", title: "With a dynamics curve", line: "Soft, rise, then fall.", rounds: [0, 1, 2, 1, 0] }),
-  S.artic({ kicker: "Stage check", title: "Then staccato", line: "Short and light.", mode: "staccato", seq: [67, 65, 64, 62, 60] }),
+  S.artic({ kicker: "Stage check", title: "Then staccato", line: "Right hand, thumb on C. Short and light.", mode: "staccato", seq: [67, 65, 64, 62, 60], sub: [5, 4, 3, 2, 1], hand: "R" }),
   S.summary("7.8", "Stage 7 complete!", ["Even fingers at speed", "Loudness on demand", "Legato, staccato and voicing"], "8.1"),
 ];
 
@@ -3832,8 +3845,8 @@ const TW = [60, 60, 67, 67, 69, 69, 67, 65, 65, 64, 64, 62, 62, 60];
 NEWL["8.2"] = [
   S.intro(8, "Melody plus chords", "Right hand tune, left hand roots."),
   S.info("Shells", "The left hand can play just the root. Or root and 7th.", { keys: true, labels: true, fit: [43, 67], play: () => { walk([[43]], 400); after(900, () => walk([[43, 53]], 400)); after(1800, () => walk([[43, 47, 50, 53]], 400)); }, playLabel: "Root, root + 7th, full chord" }),
-  S.follow("Lead sheet: right hand", "Play Twinkle. The app plays the roots: C, F, C, G, C.", { seq: TW, names: true, labels: true, backing: { 0: [48], 4: [53], 6: [48], 7: [53], 9: [48], 11: [43], 13: [48] }, backDur: 1.4 }),
-  S.follow("Lead sheet: left hand", "Play the roots. The app plays the tune.", { seq: [48, 53, 48, 53, 48, 43, 48], names: true, labels: true, backMel: { 0: TW.slice(0, 4), 1: TW.slice(4, 6), 2: TW.slice(6, 7), 3: TW.slice(7, 9), 4: TW.slice(9, 11), 5: TW.slice(11, 13), 6: TW.slice(13) }, backBeat: 0.6, bpm: 100, fitExtra: [69] }),
+  S.follow("Lead sheet: right hand", "Right hand, thumb on C. Play Twinkle. The app plays the roots: C, F, C, G, C.", { seq: TW, sub: fingC(TW), hand: "R", names: true, labels: true, backing: { 0: [48], 4: [53], 6: [48], 7: [53], 9: [48], 11: [43], 13: [48] }, backDur: 1.4 }),
+  S.follow("Lead sheet: left hand", "Left hand: 3 on C, 1 on F, 5 on low G. The app plays the tune.", { seq: [48, 53, 48, 53, 48, 43, 48], sub: [3, 1, 3, 1, 3, 5, 3], hand: "L", names: true, labels: true, backMel: { 0: TW.slice(0, 4), 1: TW.slice(4, 6), 2: TW.slice(6, 7), 3: TW.slice(7, 9), 4: TW.slice(9, 11), 5: TW.slice(11, 13), 6: TW.slice(13) }, backBeat: 0.6, bpm: 100, fitExtra: [69] }),
   S.info("Both hands", "With a MIDI keyboard, play both. On screen, take turns: root, then tune."),
   S.follow("Take turns", "Root, then two melody notes.", { seq: [48, 60, 60, 48, 67, 67, 53, 69, 69, 48, 67], names: true, labels: true }),
   S.summary("8.2", "You can play a lead sheet", ["Melody in the right hand", "Roots or shells in the left", "Chord symbols tell you which"], "8.3"),
@@ -3880,7 +3893,7 @@ NEWL["8.7"] = [
   S.echo({ title: "Ode to Joy, part 1", line: "First note lit. Find the rest by ear.", rounds: 1, showFirst: true, make: () => ODE2.slice(0, 4) }),
   S.echo({ title: "Ode to Joy, part 2", line: "Keep going.", rounds: 1, showFirst: true, make: () => ODE2.slice(4) }),
   S.echo({ title: "Twinkle, by ear", line: "First note lit.", rounds: 1, showFirst: true, make: () => TW.slice(0, 7) }),
-  S.follow("Lead sheet", "Play the tune. The app plays the roots.", { kicker: "Stage check", seq: TW, names: true, lights: false, backing: { 0: [48], 4: [53], 6: [48], 7: [53], 9: [48], 11: [43], 13: [48] }, backDur: 1.4 }),
+  S.follow("Lead sheet", "Right hand, thumb on C. Play the tune. The app plays the roots.", { kicker: "Stage check", seq: TW, sub: fingC(TW), names: true, lights: false, backing: { 0: [48], 4: [53], 6: [48], 7: [53], 9: [48], 11: [43], 13: [48] }, backDur: 1.4 }),
   S.jam({ kicker: "Stage check", title: "12-bar solo", line: "Improvise over one chorus of blues.", chords: BL12, names: BLUES12.map(d => BL_NAME[d]), scale: BLUES.map(x => 60 + x), bpm: 96, need: 24, beatsPer: 4, groove: bluesBar, silent: true, light: false }),
   S.summary("8.7", "Stage 8 complete!", ["You can play from chord symbols", "You can improvise over a band", "You can write and save your own tune"], "9.1"),
 ];
@@ -3961,7 +3974,7 @@ NEWL["9.6"] = [
 ];
 
 const fastRead = (lvl, bpm, title, kickr) => ({ keys: true, render(){ const ph = genPhrase(lvl);
-  S.follow(title, `Keep going at ${bpm} BPM. Don't stop for mistakes.`, { kicker: kickr, seq: ph, staff: { time: "4/4", notes: ph.map(n => ({ n, d: "q" })), bars: [4] }, lights: false, beat: bpm, fitExtra: [55, 72], done: "Kept going. That's the skill." }).render.call(this); } });
+  S.follow(title, `Right hand, fingers as numbered. Keep going at ${bpm} BPM. Don't stop for mistakes.`, { kicker: kickr, seq: ph, fingers: posFing(ph), hand: "R", staff: { time: "4/4", notes: ph.map(n => ({ n, d: "q" })), bars: [4] }, lights: false, beat: bpm, fitExtra: [55, 72], done: "Kept going. That's the skill." }).render.call(this); } });
 NEWL["9.7"] = [
   S.intro(9, "Sight-reading at speed", "Read ahead, keep going."),
   S.info("Eyes ahead", "Look at the next note before you play this one."),
