@@ -537,6 +537,7 @@ body.v-lesson #go.recording::before{-webkit-mask:none;mask:none;width:12px;heigh
 .notesheet .vf-stavenote.done path,.notesheet .vf-stavenote.done .vf-notehead *{fill:var(--good);stroke:var(--good)}
 
 .evfing{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:8px}.evfing .fhand{margin:0}.evfing .fhand svg{max-height:84px}.evfing .toks{margin:0}
+.duo3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;align-items:end}.duo3 svg{margin:0 auto}
 </style>
 </head>
 <body>
@@ -946,7 +947,7 @@ new MutationObserver(ms => { if(LANG === "en") return; for(const m of ms){ if(m.
 document.addEventListener("DOMContentLoaded", applyLang);
 applyLang();
 
-const APP_VERSION = "0.8.38"; // set by build.py from src/VERSION
+const APP_VERSION = "0.8.39"; // set by build.py from src/VERSION
 function h(html){ const hn = document.getElementById("hnav"); if(hn) hn.innerHTML = ""; screenEl.innerHTML = html; return screenEl; }
 // optional link on the right of the logo row (set after h())
 function headerNav(html){ const hn = document.getElementById("hnav"); hn.innerHTML = html; translateTree(hn); return hn; }
@@ -3460,8 +3461,9 @@ NEWL["5.1"] = [
 NEWL["5.2"] = [
   S.intro(5, "Interval qualities", "Same size, different flavour."),
   S.listen("Two kinds of 3rd", "Tap both. Count the half steps.", [["Major 3rd: C–E", () => two(60, 64)], ["Minor 3rd: C–E♭", () => two(60, 63)]], "Major is 4 half steps. Minor is 3.", { html: `<div class="duo">${stepsSvg([60, 64], { counts: true, hi: 67 })}${stepsSvg([60, 63], { counts: true, flat: true, hi: 67 })}</div>` }),
-  S.info("Perfect", "4ths, 5ths and octaves are called perfect. They sound pure.", { play: () => two(60, 67, true) }),
-  S.info("Major and minor", "2nds, 3rds, 6ths and 7ths. Minor is one half step smaller. M = major, m = minor; the number under it is half steps.", { play: () => { two(60, 64, true); after(1300, () => two(60, 63, true)); }, playLabel: "Hear major 3rd, then minor 3rd", html: `<div class="toks">${["M2 2", "m3 3", "M3 4", "m6 8", "M6 9", "m7 10", "M7 11"].map(x => { const [a, b] = x.split(" "); return `<span class="tok">${a}<br><small>${b} half</small></span>`; }).join("")}</div>` }),
+  S.info("Perfect", "4ths, 5ths and octaves are called perfect. They sound pure. Watch the keys light up as each one plays.", { keys: true, labels: true, fit: [60, 72], play: () => playSeq([{ ns: [60, 65], at: 0, d: 1.2 }, { ns: [60, 67], at: 1.6, d: 1.2 }, { ns: [60, 72], at: 3.2, d: 1.2 }], 60), playLabel: "Hear 4th, 5th, octave",
+    html: `<div class="duo3">${[[65, "Perfect 4th: C–F"], [67, "Perfect 5th: C–G"], [72, "Octave: C–C"]].map(([t, l]) => `<div>${stepsSvg([60, t], { counts: true, lo: 60, hi: 72 })}<p class="muted" style="text-align:center;margin:0;font-size:13px">${l}</p></div>`).join("")}</div>` }),
+  S.info("Major and minor", "2nds, 3rds, 6ths and 7ths. Minor is one half step smaller. M = major, m = minor; the number under it is half steps.", { keys: true, labels: true, fit: [60, 72], play: () => playSeq([{ ns: [60, 64], at: 0, d: 1.2 }, { ns: [60, 63], at: 1.6, d: 1.2 }], 60), playLabel: "Hear major 3rd, then minor 3rd", html: `<div class="duo">${stepsSvg([60, 64], { counts: true, hi: 67 })}${stepsSvg([60, 63], { counts: true, flat: true, hi: 67 })}</div><p class="muted" style="text-align:center;margin:0 0 6px;font-size:13px">Major 3rd C–E (4) · Minor 3rd C–E♭ (3)</p><div class="toks">${["M2 2", "m3 3", "M3 4", "m6 8", "M6 9", "m7 10", "M7 11"].map(x => { const [a, b] = x.split(" "); return `<span class="tok">${a}<br><small>${b} half</small></span>`; }).join("")}</div>` }),
   S.info("Augmented and diminished", "One half step wider or narrower. C to F♯ is 6 half steps: the tritone.", { play: () => two(60, 66, true), html: stepsSvg([60, 66], { counts: true }) }),
   S.quiz("C up to E♭ is a…", ["Major 3rd", "Minor 3rd", "Perfect 4th"], 1, "Yes. 3 half steps.", "Count the half steps: major 3rd is 4, minor 3rd is 3.", { html: stepsSvg([60, 63], { flat: true }), play: () => two(60, 63) }),
   S.find({ title: "Build it", line: "Count half steps from the lit key.", labels: "all", rounds: 8, make: r => { const [name, st] = INTV[[1, 3, 2, 4, 6, 0, 5, 7][r]]; const s = 55 + rint(10);
