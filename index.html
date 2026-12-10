@@ -201,7 +201,7 @@ body.pckeys .bk .pck{bottom:8px;font-size:12px;color:#fff}
 body.labels .wk .lbl{display:block;font-size:13px;font-weight:700;color:var(--muted)}
 body.labels .wk.mid .lbl{color:var(--coral)}
 body.labels2 .bk .lbl{display:block;position:absolute;bottom:6px;left:0;right:0;text-align:center;font-size:9px;color:#fff;font-weight:700}
-.wk.demo{background:var(--coral-soft)!important}.bk.demo{background:var(--coral-mid)!important}
+.wk.demo,.bk.demo{background:var(--coral)!important;transition:none}.wk.demo *,.bk.demo *{color:#fff!important}
 .wk.got{background:var(--good-tint)!important}.bk.got{background:var(--good)!important}
 .toks{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:6px 0 4px}
 .tok.on{border-color:var(--coral);color:var(--ink);background:var(--coral-soft)}
@@ -706,7 +706,9 @@ function noteOffSound(n, fast){
 }
 // warm the cache for the visible keys so the first press is instant
 function warmPiano(){ loadSamples(); }
-function playNote(n, dur = 0.7){ noteOnSound(n, 0.7); setTimeout(() => noteOffSound(n), dur * 1000); }
+// light the key while a note sounds, except on by-ear test screens (S.ear / S.echo), where only "Compare" sounds light up
+let litUntil = 0; const canLight = () => !current?.blind || Date.now() < litUntil;
+function playNote(n, dur = 0.7){ noteOnSound(n, 0.7); const el = canLight() ? keyEls.get(n) : null; el?.classList.add("demo"); setTimeout(() => { noteOffSound(n); el?.classList.remove("demo"); }, dur * 1000); }
 function click(){
   // short wooden "tock": two decaying partials with a soft 1 ms onset
   const c = audio(), sr = c.sampleRate; const len = Math.floor(sr * 0.06);
@@ -949,7 +951,7 @@ new MutationObserver(ms => { if(LANG === "en") return; for(const m of ms){ if(m.
 document.addEventListener("DOMContentLoaded", applyLang);
 applyLang();
 
-const APP_VERSION = "0.8.43"; // set by build.py from src/VERSION
+const APP_VERSION = "0.8.44"; // set by build.py from src/VERSION
 function h(html){ const hn = document.getElementById("hnav"); if(hn) hn.innerHTML = ""; screenEl.innerHTML = html; return screenEl; }
 // optional link on the right of the logo row (set after h())
 function headerNav(html){ const hn = document.getElementById("hnav"); hn.innerHTML = html; translateTree(hn); return hn; }
@@ -1884,7 +1886,7 @@ function drill(cfg){
     first = true; $("#rd").textContent = `${r + 1} / ${rounds.length}`; $("#fb").textContent = ""; cur().play();
   };
   $("#again").onclick = () => r < rounds.length && cur().play();
-  if(refs) screenEl.querySelectorAll("[data-ref]").forEach(b => b.onclick = () => refs[+b.dataset.ref][1]());
+  if(refs) screenEl.querySelectorAll("[data-ref]").forEach(b => b.onclick = () => { litUntil = Date.now() + 3000; refs[+b.dataset.ref][1](); });
   screenEl.querySelectorAll(".choice").forEach(c => c.onclick = () => {
     if(r >= rounds.length) return;
     if(+c.dataset.c === cur().answer){ c.classList.add("right"); if(first) right++; $("#sc").textContent = `${right} right`;
@@ -2487,13 +2489,13 @@ const later = [];
 function after(ms, fn){ const t = setTimeout(fn, ms); later.push(t); return t; }
 const clearLater = () => { later.forEach(clearTimeout); later.length = 0; };
 // starting a sound stops every other sound: timers, held notes, metronomes, tones
-function stopSounds(){ clearLater(); try { tAllOff(); } catch(e){} metros.forEach(m => m.stop()); [...voices.keys()].forEach(n => noteOffSound(n, true)); keyEls.forEach(e => e.classList.remove("demo")); }
+function stopSounds(){ clearLater(); litUntil = 0; try { tAllOff(); } catch(e){} metros.forEach(m => m.stop()); [...voices.keys()].forEach(n => noteOffSound(n, true)); keyEls.forEach(e => e.classList.remove("demo")); }
 screenEl.addEventListener("click", e => { if(e.target.closest("[data-li], #hear, #ls, #refbody :is([data-iv], [data-cr], [data-root], [data-q], [data-scale], [data-ck])")) stopSounds(); }, true);
 // play a list of notes [{n|ns, at (beats), d (beats)}] at bpm, from the audio clock
 function playSeq(items, bpm = 90, vel = 0.7){
   const spb = 60 / bpm;
-  items.forEach(it => { const ns = it.ns || [it.n];
-    after(it.at * spb * 1000, () => { ns.forEach(n => { noteOnSound(n, it.v || vel); keyEls.get(n)?.classList.add("demo"); });
+  const lit = canLight(); items.forEach(it => { const ns = it.ns || [it.n];
+    after(it.at * spb * 1000, () => { ns.forEach(n => { noteOnSound(n, it.v || vel); if(lit) keyEls.get(n)?.classList.add("demo"); });
       after(Math.max(0.15, (it.d || 1) * spb * 0.92) * 1000, () => ns.forEach(n => { noteOffSound(n); keyEls.get(n)?.classList.remove("demo"); })); }); });
   return items.reduce((m, it) => Math.max(m, it.at + (it.d || 1)), 0) * spb * 1000;
 }
@@ -2706,7 +2708,7 @@ S.build = o => ({ keys: true, labels: o.labels, render(){
   this.cleanup = () => { setHints([]); clearLater(); keyEls.forEach(e => e.classList.remove("got")); };
 } });
 // hear a phrase, play it back. make() → notes (exact) ; o.pc for any octave
-S.echo = o => ({ keys: true, labels: o.labels, render(){
+S.echo = o => ({ keys: true, blind: true, labels: o.labels, render(){
   const N = o.rounds || 5; let r = 0, right = 0, first = true, cur, k = 0, busy = false;
   h(`<div class="kicker">${o.kicker || "Practice"}</div><h1>${o.title}</h1><p>${o.line}</p>
     <div class="card"><div class="row" style="justify-content:space-between"><span class="muted" id="rd">1 / ${N}</span><span class="muted" id="sc">0 right</span></div>
@@ -2727,7 +2729,7 @@ S.echo = o => ({ keys: true, labels: o.labels, render(){
   this.cleanup = () => { setHints([]); clearLater(); };
 } });
 // ear drill wrapper (from 1.5): rounds [{play, answer}], labels
-S.ear = o => ({ keys: !!o.keys, render(){ drill({ title: o.title, line: o.line || "Listen, then pick.", labels: o.labels, refs: o.refs,
+S.ear = o => ({ keys: !!o.keys, blind: true, render(){ drill({ title: o.title, line: o.line || "Listen, then pick.", labels: o.labels, refs: o.refs,
   rounds: (typeof o.rounds === "function" ? o.rounds() : o.rounds), onDone: s => score(s.right, s.rounds) }); if(o.kicker) $(".kicker").textContent = o.kicker; this.cleanup = () => { tAllOff(); clearLater(); }; } });
 // big 4-3-2-1-Go countdown over the screen, synced to the audio clock
 // host: the element the countdown sits in (its own empty spot, never over other controls)
@@ -3444,7 +3446,8 @@ const ORD = ["", "unison", "2nd", "3rd", "4th", "5th", "6th", "7th", "octave"];
 const INTV = [["minor 2nd", 1], ["major 2nd", 2], ["minor 3rd", 3], ["major 3rd", 4], ["perfect 4th", 5], ["tritone", 6], ["perfect 5th", 7], ["minor 6th", 8], ["major 6th", 9], ["minor 7th", 10], ["major 7th", 11], ["octave", 12]];
 const WHITES = range(48, 84).filter(n => !isBlack(n));
 const whiteUp = (s, size) => WHITES[WHITES.indexOf(s) + size - 1];
-const two = (a, b, harm) => { playNote(a, 0.9); after(harm ? 0 : 700, () => playNote(b, 1.1)); };
+const two = (a, b, harm) => { const lit = canLight(), snd = (n, d) => { noteOnSound(n, 0.7); after(d * 1000, () => noteOffSound(n)); }; snd(a, 0.9); after(harm ? 0 : 700, () => snd(b, 1.1));
+  if(lit){ const els = [a, b].map(n => keyEls.get(n)).filter(Boolean); els[0]?.classList.add("demo"); after(harm ? 0 : 700, () => els.forEach(e => e.classList.add("demo"))); after((harm ? 0 : 700) + 1300, () => els.forEach(e => e.classList.remove("demo"))); } };
 const cadence = (r = 60, then) => { const ch = [[r - 12, r + 4, r + 7], [r - 7, r + 5, r + 9], [r - 5, r + 2, r + 7], [r - 12, r + 4, r + 7]];
   ch.forEach((c, i) => after(i * 600, () => chord(c, 0.55))); if(then) after(2700, then); };
 const QUAL = { Major: [0, 4, 7], Minor: [0, 3, 7], Diminished: [0, 3, 6], Augmented: [0, 4, 8] };
